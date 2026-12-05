@@ -336,13 +336,13 @@ to the loaded model.
 
 - **Model metadata** such as a display name, author, training sample rate or
   recommended input level. The export format carries only the architecture, so
-  the UI shows the file name. A sample-rate mismatch warning depends on this
-  and is left for a follow-up.
+  the UI shows the file name. A sample-rate mismatch warning depends on this.
+  Tracked in issue #40.
 - **Whether the reported latency is correct.** The plugin reports the buffer
   length as latency, but the model predicts the output sample at the same
   position as the newest input sample, which suggests the true latency is
   zero. This design keeps today's behaviour and only makes it follow the loaded
-  model; the question deserves its own issue.
+  model. Tracked in issue #41.
 - **Loading models on a background thread.** Loads stay on the message thread.
 - **Presets, A/B compare, undo.**
 - **Light theme, user-selectable accent colour.**
