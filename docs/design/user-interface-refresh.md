@@ -81,10 +81,10 @@ layout and can be read off directly.
 | State | Mockup | Behaviour |
 |-------|--------|-----------|
 | Loaded | [loaded.svg](user-interface-refresh/loaded.svg) | Name field shows the file name without extension. Status line shows size preset, window length and hidden layout, and the model's position in its folder (`2 of 5`). |
-| Empty | [empty.svg](user-interface-refresh/empty.svg) | Name field reads "No model loaded". Status line tells the user to drop a file or click Browse. Previous/Next are disabled. Knob arcs are dimmed because audio passes through unprocessed. |
+| Empty | [empty.svg](user-interface-refresh/empty.svg) | Name field reads "No model loaded". Status line tells the user to drop a file or click Browse. Previous, Next and the name menu are disabled. Knob arcs are dimmed because audio passes through unprocessed; the power button still shows the bypass setting. |
 | Load error | [error.svg](user-interface-refresh/error.svg) | Status line turns red and gives the file name and reason. The previously loaded model keeps running and stays in the name field. The error clears on the next successful load or when dismissed. |
-| Missing | [missing.svg](user-interface-refresh/missing.svg) | Shown when the session's model file cannot be found. Name field and status line turn amber, the status line names the folder that was searched, and a **Locate…** action opens the file chooser. Audio passes through unprocessed. The saved path is kept until the user loads something else. |
-| Bypassed | [bypassed.svg](user-interface-refresh/bypassed.svg) | Power button and knob arcs dim; label reads `BYPASSED`. Controls stay usable. |
+| Missing | [missing.svg](user-interface-refresh/missing.svg) | Shown when the session's model file cannot be found. Name field and status line turn amber, the status line names the folder that was searched, and a **Locate…** action opens the file chooser. Audio passes through unprocessed, so knob arcs are dimmed; the power button still shows the bypass setting. Previous, Next and the name menu are disabled; Browse and **Locate…** stay enabled. The saved path is kept until the user loads something else. |
+| Bypassed | [bypassed.svg](user-interface-refresh/bypassed.svg) | Power button and knob arcs dim; label reads `BYPASSED`. All controls, including the model bar, stay usable. |
 | Drag-over | [drag-over.svg](user-interface-refresh/drag-over.svg) | While a `.json` file is dragged over the window, a dashed overlay names the file that will be loaded. |
 
 ![Empty](user-interface-refresh/empty.svg)
@@ -139,6 +139,11 @@ labels 10–11 px (labels in upper case with wide tracking). Corner radii are
 - Every control has a tooltip.
 - `bypass` is also returned from `getBypassParameter()` so the host's own
   bypass button drives the same parameter.
+- The power button and its label show the `bypass` parameter and nothing
+  else. They stay lit and read `ON` in the Empty and Missing states.
+- Knob arcs show whether the effect is being heard. They take the dimmed,
+  inactive appearance when bypassed, when no model is loaded, and when the
+  model is missing. The knobs stay adjustable in all three.
 
 ### Signal flow, gain and metering
 
@@ -205,6 +210,9 @@ over 20 ms. With no model loaded, or with the model missing, `y = x` as today.
   is open show up.
 - **Clicking the name** opens a menu of the same files with the current one
   ticked.
+- Previous, Next and the name menu are disabled in the Empty and Missing
+  states, where there is no folder to list. Previous and Next are also disabled
+  when the folder holds a single model.
 - Files are listed by name without being opened. A file that is not a usable
   model produces the normal load error when selected, and the previous model
   keeps running.

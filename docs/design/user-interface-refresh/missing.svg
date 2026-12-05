@@ -9,12 +9,12 @@
 <line x1="492" y1="18" x2="492" y2="24" stroke="#35C9B5" stroke-width="1.8" stroke-linecap="round"/>
 <line x1="0" y1="52" x2="520" y2="52" stroke="#363C49"/>
 <rect x="16" y="64" width="36" height="40" rx="6" fill="#2A2F39"/>
-<path d="M36.0 78 L30 84 L36.0 90" fill="none" stroke="#E9ECF1" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M36.0 78 L30 84 L36.0 90" fill="none" stroke="#5F6775" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
 <rect x="56" y="64" width="364" height="40" rx="6" fill="#2A2F39" stroke="#F5A524"/>
 <text x="70" y="89" font-family="Inter, 'Segoe UI', 'Helvetica Neue', Arial, sans-serif" font-size="14" font-weight="500" fill="#F5A524" text-anchor="start">russian_fuzz_large</text>
-<path d="M398 81 L403 87 L408 81" fill="none" stroke="#E9ECF1" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M398 81 L403 87 L408 81" fill="none" stroke="#5F6775" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
 <rect x="424" y="64" width="36" height="40" rx="6" fill="#2A2F39"/>
-<path d="M440.0 78 L446 84 L440.0 90" fill="none" stroke="#E9ECF1" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M440.0 78 L446 84 L440.0 90" fill="none" stroke="#5F6775" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
 <rect x="464" y="64" width="40" height="40" rx="6" fill="#2A2F39"/>
 <path d="M475 79 a2 2 0 0 1 2 -2 h4 l2 2.5 h8 a2 2 0 0 1 2 2 v7.5 a2 2 0 0 1 -2 2 h-14 a2 2 0 0 1 -2 -2 z" fill="none" stroke="#E9ECF1" stroke-width="1.6" stroke-linejoin="round"/>
 <path d="M24 115 L30 126 L18 126 Z" fill="none" stroke="#F5A524" stroke-width="1.4" stroke-linejoin="round"/><line x1="24" y1="119" x2="24" y2="122" stroke="#F5A524" stroke-width="1.4" stroke-linecap="round"/><circle cx="24" cy="124.1" r="0.8" fill="#F5A524"/>
