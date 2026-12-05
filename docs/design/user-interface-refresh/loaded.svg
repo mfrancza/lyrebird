@@ -25,10 +25,10 @@
 <rect x="34" y="172" width="10" height="138" rx="2" fill="#2A2F39"/>
 <rect x="34" y="192.7" width="10" height="117.3" rx="2" fill="#35C9B5"/>
 <rect x="34" y="183.5" width="10" height="1.5" fill="#E9ECF1"/>
-<text x="50" y="175.0" font-family="Inter, 'Segoe UI', 'Helvetica Neue', Arial, sans-serif" font-size="8" font-weight="400" fill="#5F6775" text-anchor="start">0</text>
-<text x="50" y="202.6" font-family="Inter, 'Segoe UI', 'Helvetica Neue', Arial, sans-serif" font-size="8" font-weight="400" fill="#5F6775" text-anchor="start">−12</text>
-<text x="50" y="230.2" font-family="Inter, 'Segoe UI', 'Helvetica Neue', Arial, sans-serif" font-size="8" font-weight="400" fill="#5F6775" text-anchor="start">−24</text>
-<text x="50" y="285.4" font-family="Inter, 'Segoe UI', 'Helvetica Neue', Arial, sans-serif" font-size="8" font-weight="400" fill="#5F6775" text-anchor="start">−48</text>
+<text x="50" y="175.0" font-family="Inter, 'Segoe UI', 'Helvetica Neue', Arial, sans-serif" font-size="8" font-weight="400" fill="#98A0AE" text-anchor="start">0</text>
+<text x="50" y="202.6" font-family="Inter, 'Segoe UI', 'Helvetica Neue', Arial, sans-serif" font-size="8" font-weight="400" fill="#98A0AE" text-anchor="start">−12</text>
+<text x="50" y="230.2" font-family="Inter, 'Segoe UI', 'Helvetica Neue', Arial, sans-serif" font-size="8" font-weight="400" fill="#98A0AE" text-anchor="start">−24</text>
+<text x="50" y="285.4" font-family="Inter, 'Segoe UI', 'Helvetica Neue', Arial, sans-serif" font-size="8" font-weight="400" fill="#98A0AE" text-anchor="start">−48</text>
 <path d="M128.79 259.21 A30 30 0 1 1 171.21 259.21" fill="none" stroke="#363C49" stroke-width="5" stroke-linecap="round"/>
 <path d="M150.00 208.00 A30 30 0 0 1 158.71 209.29" fill="none" stroke="#35C9B5" stroke-width="5" stroke-linecap="round"/>
 <circle cx="150" cy="238" r="21" fill="#2A2F39" stroke="#363C49"/>
@@ -52,11 +52,11 @@
 <rect x="476" y="172" width="10" height="138" rx="2" fill="#2A2F39"/>
 <rect x="476" y="204.2" width="10" height="105.8" rx="2" fill="#35C9B5"/>
 <rect x="476" y="197.3" width="10" height="1.5" fill="#E9ECF1"/>
-<text x="470" y="175.0" font-family="Inter, 'Segoe UI', 'Helvetica Neue', Arial, sans-serif" font-size="8" font-weight="400" fill="#5F6775" text-anchor="end">0</text>
-<text x="470" y="202.6" font-family="Inter, 'Segoe UI', 'Helvetica Neue', Arial, sans-serif" font-size="8" font-weight="400" fill="#5F6775" text-anchor="end">−12</text>
-<text x="470" y="230.2" font-family="Inter, 'Segoe UI', 'Helvetica Neue', Arial, sans-serif" font-size="8" font-weight="400" fill="#5F6775" text-anchor="end">−24</text>
-<text x="470" y="285.4" font-family="Inter, 'Segoe UI', 'Helvetica Neue', Arial, sans-serif" font-size="8" font-weight="400" fill="#5F6775" text-anchor="end">−48</text>
-<text x="18" y="348" font-family="Inter, 'Segoe UI', 'Helvetica Neue', Arial, sans-serif" font-size="9" font-weight="400" fill="#5F6775" text-anchor="start">v1.0.0</text>
+<text x="470" y="175.0" font-family="Inter, 'Segoe UI', 'Helvetica Neue', Arial, sans-serif" font-size="8" font-weight="400" fill="#98A0AE" text-anchor="end">0</text>
+<text x="470" y="202.6" font-family="Inter, 'Segoe UI', 'Helvetica Neue', Arial, sans-serif" font-size="8" font-weight="400" fill="#98A0AE" text-anchor="end">−12</text>
+<text x="470" y="230.2" font-family="Inter, 'Segoe UI', 'Helvetica Neue', Arial, sans-serif" font-size="8" font-weight="400" fill="#98A0AE" text-anchor="end">−24</text>
+<text x="470" y="285.4" font-family="Inter, 'Segoe UI', 'Helvetica Neue', Arial, sans-serif" font-size="8" font-weight="400" fill="#98A0AE" text-anchor="end">−48</text>
+<text x="18" y="348" font-family="Inter, 'Segoe UI', 'Helvetica Neue', Arial, sans-serif" font-size="9" font-weight="400" fill="#98A0AE" text-anchor="start">v1.0.0</text>
 <line x1="512" y1="356" x2="516" y2="352" stroke="#5F6775" stroke-width="1"/>
 <line x1="508" y1="356" x2="516" y2="348" stroke="#5F6775" stroke-width="1"/>
 <line x1="504" y1="356" x2="516" y2="344" stroke="#5F6775" stroke-width="1"/>

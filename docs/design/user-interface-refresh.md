@@ -105,14 +105,18 @@ else.
 | `control` | `#2A2F39` | Buttons, name field, knob bodies, meter wells |
 | `border` | `#363C49` | Dividers, outlines, knob track |
 | `text` | `#E9ECF1` | Primary text, knob pointers, peak-hold marks |
-| `textSecondary` | `#98A0AE` | Labels, status line |
-| `textDisabled` | `#5F6775` | Disabled icons, inactive knob arcs, meter scale |
+| `textSecondary` | `#98A0AE` | Labels, status line, meter scale, version |
+| `textDisabled` | `#5F6775` | Disabled icons and inactive knob arcs only; never text that carries information |
 | `accent` | `#35C9B5` | Knob value arcs, power button, meter fill, links |
 | `warning` | `#F5A524` | Missing-model state, meter fill above −6 dBFS |
 | `error` | `#F0616D` | Load errors, clip indicators |
 
 Colour carries three meanings and nothing else: accent means active or
 normal signal, amber means attention, red means failure or clipping.
+
+All text meets a 4.5:1 contrast ratio against the surface it sits on.
+`textSecondary` is 6.1:1 on `panel`; `textDisabled` is 2.8:1 and is therefore
+reserved for disabled icons and inactive arcs.
 
 Typography uses JUCE's default sans-serif typeface at four sizes: wordmark
 15 px bold with wide tracking, model name 14 px medium, knob values 13–15 px,
@@ -153,10 +157,17 @@ over 20 ms. With no model loaded, or with the model missing, `y = x` as today.
 - Each meter is a single bar showing the louder of the two channels, on a
   −60 to 0 dBFS scale, with a peak-hold mark and a clip indicator that latches
   at 0 dBFS and clears when clicked.
-- The audio thread publishes one block-peak value per meter through a
-  `std::atomic<float>`; the editor reads and clears them on a 30 Hz timer and
-  applies the ballistics (instant attack, 24 dB/s release, 1.5 s peak hold).
-  The timer runs only while the editor is showing.
+- Each meter has one `std::atomic<float>` holding the **maximum peak since
+  the editor last read it**. Many audio blocks run between two 30 Hz reads, so
+  the audio thread never overwrites the value with a quieter block: at the end
+  of each block it stores `max(current, blockPeak)`. The editor reads with an
+  atomic exchange to zero, so no block's peak, and no clip, is lost between
+  reads. If an exchange lands between the audio thread's load and store, the
+  peak just read is counted again in the next read, which is harmless; a peak
+  is never dropped.
+- The editor reads on a 30 Hz timer and applies the ballistics (instant
+  attack, 24 dB/s release, 1.5 s peak hold). The timer runs only while the
+  editor is showing.
 
 ### Model loading
 
