@@ -132,6 +132,7 @@ jobs:
             libxrandr-dev \
             libxrender-dev \
             libwebkit2gtk-4.0-dev \
+            libgtk-3-dev \
             libglu1-mesa-dev \
             mesa-common-dev
 
