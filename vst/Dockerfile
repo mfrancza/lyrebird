@@ -39,6 +39,8 @@ RUN apt-get update && apt-get install -y \
     libwebkit2gtk-4.0-dev \
     libglu1-mesa-dev \
     mesa-common-dev \
+    # Headless display for UI snapshot tool
+    xvfb \
     # Additional useful tools
     ninja-build \
     ccache \

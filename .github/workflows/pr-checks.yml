@@ -122,6 +122,67 @@ jobs:
         working-directory: vst/build
         run: ctest --output-on-failure -E rtneural_test_functional
 
+  # UI snapshot: build the headless snapshot tool and upload PNGs as an artifact
+  vst-ui-snapshots:
+    needs: changes
+    if: needs.changes.outputs.vst == 'true'
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: recursive
+
+      - name: Install dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y \
+            xvfb \
+            libasound2-dev \
+            libjack-jackd2-dev \
+            ladspa-sdk \
+            libcurl4-openssl-dev \
+            libfreetype6-dev \
+            libx11-dev \
+            libxcomposite-dev \
+            libxcursor-dev \
+            libxext-dev \
+            libxinerama-dev \
+            libxrandr-dev \
+            libxrender-dev \
+            libwebkit2gtk-4.0-dev \
+            libglu1-mesa-dev \
+            mesa-common-dev
+
+      - name: Configure CMake
+        working-directory: vst
+        run: |
+          cmake -B build \
+            -DCMAKE_BUILD_TYPE=Release \
+            -DBUILD_SNAPSHOT_TOOL=ON \
+            -DJUCE_COPY_PLUGIN_AFTER_BUILD=OFF
+
+      - name: Build snapshot tool
+        working-directory: vst
+        run: |
+          cmake --build build --config Release \
+            --target lyrebird_ui_snapshot -j$(nproc)
+
+      - name: Capture UI snapshots
+        working-directory: vst
+        run: |
+          mkdir -p ui-snapshots
+          xvfb-run -a \
+            build/tools/ui_snapshot/lyrebird_ui_snapshot \
+            --output ui-snapshots \
+            --model test/fixtures/test_model.json
+
+      - name: Upload snapshots
+        uses: actions/upload-artifact@v4
+        with:
+          name: ui-snapshots
+          path: vst/ui-snapshots/
+          if-no-files-found: error
+
   # Pi runner checks (planned - directory does not exist yet)
   pi-checks:
     needs: changes
