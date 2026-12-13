@@ -61,8 +61,24 @@ target_link_libraries(test_neural_model
         RTNeural
 )
 
+# MeterBallistics tests (plain C++, no JUCE or RTNeural dependency)
+add_executable(test_meter_ballistics
+    test_meter_ballistics.cpp
+)
+
+target_include_directories(test_meter_ballistics
+    PRIVATE
+        ${CMAKE_CURRENT_SOURCE_DIR}/../plugin/Source
+)
+
+target_link_libraries(test_meter_ballistics
+    PRIVATE
+        Catch2::Catch2WithMain
+)
+
 # Register tests with CTest
 include(CTest)
 include(Catch)
 catch_discover_tests(test_ring_buffer)
 catch_discover_tests(test_neural_model)
+catch_discover_tests(test_meter_ballistics)
