@@ -2,28 +2,28 @@ name: agent-fix-checks
 
 on:
   workflow_run:
-    workflows: ["PR Checks"]  # must match pr-checks.yml's `name:` exactly
+    workflows: ["PR Checks"] # must match pr-checks.yml's `name:` exactly
+    types: [completed]
+  check_run:
     types: [completed]
 
 permissions:
   contents: read
+  checks: read
   pull-requests: read
-
-concurrency:
-  group: agent-fix-checks-pr-${{ github.event.workflow_run.pull_requests[0].number || github.event.workflow_run.id }}
-  cancel-in-progress: false
 
 jobs:
   fix-checks:
-    if: >
-      github.event.workflow_run.conclusion == 'failure' &&
-      github.event.workflow_run.pull_requests[0] != null
-    uses: mfrancza/agentic-development-workflow/.github/workflows/agent-fix-checks-reusable.yml@v0
+    uses: mfrancza/agentic-development-workflow/.github/workflows/agent-fix-checks-reusable.yml@v0.5.0
     with:
-      pr-number: ${{ github.event.workflow_run.pull_requests[0].number }}
+      # Reusable workflows receive a workflow_call event, not this original
+      # event. Forward the values the reusable's gate needs explicitly.
+      event-name: ${{ github.event_name }}
+      event-conclusion: ${{ github.event.workflow_run.conclusion || github.event.check_run.conclusion }}
+      head-sha-at-trigger: ${{ github.event.workflow_run.head_sha || github.event.check_run.head_sha }}
       agent-login: mfrancza-developer-agent[bot]
-      image: ghcr.io/mfrancza/agentic-development-workflow/developer:v0
-      helpers-ref: v0
+      image: ghcr.io/mfrancza/agentic-development-workflow/developer:v0.5.0
+      helpers-ref: v0.5.0
     secrets:
       DEVELOPER_APP_ID: ${{ secrets.DEVELOPER_APP_ID }}
       DEVELOPER_APP_PRIVATE_KEY: ${{ secrets.DEVELOPER_APP_PRIVATE_KEY }}

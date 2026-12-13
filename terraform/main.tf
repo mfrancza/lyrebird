@@ -1,5 +1,10 @@
 # Repository settings for the agentic-development-workflow integration.
-# https://github.com/mfrancza/agentic-development-workflow/blob/main/docs/adopting.md
+# https://github.com/mfrancza/agentic-development-workflow/blob/v0.5.0/docs/adopting.md
+#
+# Pinned to an exact release. Before 1.0 a minor release can change the caller
+# contract, so upgrade deliberately: read the release notes, then change every
+# `v0.5.0` here and in .github/workflows/ (uses:, helpers-ref:, image tags) in
+# one commit.
 #
 # Usage (state is local and gitignored):
 #   cd terraform
@@ -26,14 +31,15 @@ locals {
   reviewer_bot  = "mfrancza-reviewer-agent[bot]"
 }
 
-# Adopt the existing repository and GitHub's default labels on first apply.
+# Adopt the existing repository and its pre-existing labels on first apply.
 import {
   to = github_repository.this
   id = "lyrebird"
 }
 
+# `draft` was created by hand on 2026-12-03, before the first apply.
 import {
-  for_each = toset(["bug", "enhancement", "question"])
+  for_each = toset(["bug", "enhancement", "question", "draft"])
   to       = module.labels.github_issue_label.automation[each.key]
   id       = "lyrebird:${each.key}"
 }
@@ -59,12 +65,12 @@ resource "github_repository" "this" {
 }
 
 module "labels" {
-  source     = "git::https://github.com/mfrancza/agentic-development-workflow.git//terraform/modules/labels?ref=v0"
+  source     = "git::https://github.com/mfrancza/agentic-development-workflow.git//terraform/modules/labels?ref=v0.5.0"
   repository = github_repository.this.name
 }
 
 module "agent_vars" {
-  source          = "git::https://github.com/mfrancza/agentic-development-workflow.git//terraform/modules/agent-vars?ref=v0"
+  source          = "git::https://github.com/mfrancza/agentic-development-workflow.git//terraform/modules/agent-vars?ref=v0.5.0"
   repository      = github_repository.this.name
   agent_allowlist = ["mfrancza", "mfrancza-s-claude-code[bot]", local.developer_bot, local.reviewer_bot]
   default_model   = "sonnet"
@@ -76,25 +82,32 @@ module "agent_vars" {
     developer = true
     review    = true
   }
+  # Failing checks the fix-checks agent may respond to on its own PRs. These
+  # are check-run names (the job names in pr-checks.yml), not workflow names.
+  # An empty list disables fix-checks.
+  fix_checks_allow = ["python-checks", "vst-checks", "pi-checks"]
 }
 
 module "branch_protection" {
-  source     = "git::https://github.com/mfrancza/agentic-development-workflow.git//terraform/modules/branch-protection?ref=v0"
+  source     = "git::https://github.com/mfrancza/agentic-development-workflow.git//terraform/modules/branch-protection?ref=v0.5.0"
   repository = github_repository.this.name
 }
 
 module "security" {
-  source     = "git::https://github.com/mfrancza/agentic-development-workflow.git//terraform/modules/security?ref=v0"
+  source     = "git::https://github.com/mfrancza/agentic-development-workflow.git//terraform/modules/security?ref=v0.5.0"
   repository = github_repository.this.name
 }
 
 module "actions_policy" {
-  source     = "git::https://github.com/mfrancza/agentic-development-workflow.git//terraform/modules/actions-policy?ref=v0"
+  source     = "git::https://github.com/mfrancza/agentic-development-workflow.git//terraform/modules/actions-policy?ref=v0.5.0"
   repository = github_repository.this.name
   # Every non-GitHub-owned action must be listed here and SHA-pinned in the
   # workflow YAML. Update both together when bumping an action.
   patterns_allowed = [
-    "mfrancza/agentic-development-workflow/.github/workflows/*@v0",
+    # Any ref, so changing the pinned release never needs a policy change.
+    # The actions entry is only needed if the fix-checks polling stub is added.
+    "mfrancza/agentic-development-workflow/.github/workflows/*@*",
+    "mfrancza/agentic-development-workflow/.github/actions/*@*",
     "dorny/paths-filter@0e4a8c6effa4802afeda77dc8d303f8176d7dfad",
     "microsoft/setup-msbuild@6fb02220983dee41ce7ae257b6f4d8f9bf5ed4ce",
     "pypa/gh-action-pypi-publish@dc37677b2e1c63e2034f94d8a5b11f265b73ba33",

@@ -12,32 +12,30 @@ jobs:
   review:
     # Exclude fork-headed PRs on both event paths.
     if: >
-      github.event.pull_request.state == 'open' &&
       github.event.pull_request.head.repo.full_name == github.repository &&
       (
         (github.event.action == 'labeled' &&
-         github.event.label.name == 'agent:review' &&
-         contains(fromJSON(vars.AGENT_ALLOWLIST), github.event.sender.login)) ||
+         github.event.label.name == 'agent:review') ||
         (github.event.action == 'synchronize' &&
          contains(github.event.pull_request.labels.*.name, 'agent:review'))
       )
-    concurrency:
-      group: agent-review-pr-${{ github.event.pull_request.number }}
-      cancel-in-progress: false
     permissions:
       contents: write
       pull-requests: write
-    uses: mfrancza/agentic-development-workflow/.github/workflows/agent-review-reusable.yml@v0
+    uses: mfrancza/agentic-development-workflow/.github/workflows/agent-review-reusable.yml@v0.5.0
     with:
       pr-number: ${{ github.event.pull_request.number }}
-      repo: ${{ github.repository }}
-      image: ghcr.io/mfrancza/agentic-development-workflow/reviewer:v0
-      default-model: ${{ vars.DEFAULT_MODEL }}
+      image: ghcr.io/mfrancza/agentic-development-workflow/reviewer:v0.5.0
+      reviewer-models: ${{ vars.REVIEWER_MODELS }}
       logs-retention-days: 30
-      helpers-ref: v0
+      helpers-ref: v0.5.0
+      sender-login: ${{ github.event.sender.login }}
+      event-action: ${{ github.event.action }}
     secrets:
       REVIEWER_APP_ID: ${{ secrets.REVIEWER_APP_ID }}
       REVIEWER_APP_PRIVATE_KEY: ${{ secrets.REVIEWER_APP_PRIVATE_KEY }}
       ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
       OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
       XAI_API_KEY: ${{ secrets.XAI_API_KEY }}
+      ALLOWLIST_RESOLVER_APP_ID: ${{ secrets.ALLOWLIST_RESOLVER_APP_ID }}
+      ALLOWLIST_RESOLVER_APP_PRIVATE_KEY: ${{ secrets.ALLOWLIST_RESOLVER_APP_PRIVATE_KEY }}
