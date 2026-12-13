@@ -327,6 +327,8 @@ void LyrebirdAudioProcessor::setStateInformation(const void* data, int sizeInByt
                 if (f.existsAsFile())
                     loadModel(f);
             }
+
+            // TODO(#36): restore editorScale when editor rebuild lands
             return;
         }
     }
