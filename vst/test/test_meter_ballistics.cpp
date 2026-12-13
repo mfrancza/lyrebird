@@ -254,6 +254,21 @@ TEST_CASE("MeterBallistics zero-amplitude input maps to floor", "[meter_ballisti
     REQUIRE_THAT(m.getLevelDb(), WithinAbs(MeterBallistics::kFloorDb, 0.01f));
 }
 
+TEST_CASE("MeterBallistics peak hold not activated by silence after reset", "[meter_ballistics]") {
+    // After construction or reset(), both levelDb_ and peakDb_ start at kFloorDb.
+    // A silence tick must NOT set peakHoldActive_ (the floor equality must not
+    // count as a "new high").
+    MeterBallistics m;
+    m.update(0.0f, 1.0f / 30.0f);
+    REQUIRE_FALSE(m.isPeakHoldActive());
+
+    // Same check after an explicit reset().
+    m.update(1.0f, 1.0f / 30.0f); // prime with real signal
+    m.reset();
+    m.update(0.0f, 1.0f / 30.0f);
+    REQUIRE_FALSE(m.isPeakHoldActive());
+}
+
 // ---------------------------------------------------------------------------
 // Realistic 30 Hz simulation
 // ---------------------------------------------------------------------------

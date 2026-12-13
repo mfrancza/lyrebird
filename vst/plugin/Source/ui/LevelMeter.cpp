@@ -160,19 +160,19 @@ void LevelMeter::paint(juce::Graphics& g) {
                            barW - 2,
                            barH - static_cast<int>(levelY) - 1);
             } else {
+                // Anchor integer Y-coordinates once so the two zones share a
+                // common boundary pixel and no truncation gap appears between them.
+                const int levelYi   = static_cast<int>(barY + levelY);
+                const int warningYi = static_cast<int>(barY + warningY);
+
                 // Accent zone: from warning threshold to bottom of fill.
                 g.setColour(Theme::accent());
-                g.fillRect(barX + 1,
-                           static_cast<int>(barY + warningY),
-                           barW - 2,
-                           barH - static_cast<int>(warningY) - 1);
+                g.fillRect(barX + 1, warningYi, barW - 2,
+                           barH - (warningYi - barY) - 1);
 
                 // Warning zone: from level to warning threshold.
                 g.setColour(Theme::warning());
-                g.fillRect(barX + 1,
-                           static_cast<int>(barY + levelY),
-                           barW - 2,
-                           static_cast<int>(warningY - levelY));
+                g.fillRect(barX + 1, levelYi, barW - 2, warningYi - levelYi);
             }
         }
     }

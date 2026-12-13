@@ -50,7 +50,10 @@ public:
         levelDb_ = std::max(levelDb_, kFloorDb);
 
         // Peak hold: reset whenever the displayed level sets a new high.
-        if (levelDb_ >= peakDb_) {
+        // Guard against kFloorDb equality so silence ticks after reset() do
+        // not spuriously activate the hold when both levelDb_ and peakDb_ are
+        // at the floor.
+        if (levelDb_ >= peakDb_ && levelDb_ > kFloorDb) {
             peakDb_          = levelDb_;
             peakHoldTimer_   = 0.0f;
             peakHoldActive_  = true;
