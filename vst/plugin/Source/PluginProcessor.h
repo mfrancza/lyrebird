@@ -44,7 +44,7 @@ public:
     void setStateInformation(const void* data, int sizeInBytes) override;
 
     // Returns the bypass parameter so the host's bypass button drives it
-    juce::AudioProcessorParameter* getBypassParameter() override;
+    juce::AudioProcessorParameter* getBypassParameter() const override;
 
     // Model loading
     bool loadModel(const juce::File& modelFile);

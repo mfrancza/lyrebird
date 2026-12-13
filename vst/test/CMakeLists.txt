@@ -90,8 +90,6 @@ if(NOT LYREBIRD_STANDALONE_TESTS)
             LyrebirdVST_SharedCode
             Catch2::Catch2WithMain
     )
-
-    catch_discover_tests(test_plugin_processor)
 endif()
 
 # ---------------------------------------------------------------------------
@@ -101,3 +99,6 @@ include(CTest)
 include(Catch)
 catch_discover_tests(test_ring_buffer)
 catch_discover_tests(test_neural_model)
+if(NOT LYREBIRD_STANDALONE_TESTS)
+    catch_discover_tests(test_plugin_processor)
+endif()

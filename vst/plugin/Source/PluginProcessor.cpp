@@ -107,7 +107,7 @@ void LyrebirdAudioProcessor::changeProgramName(int, const juce::String&) {}
 // Bypass parameter (host bypass integration)
 // ---------------------------------------------------------------------------
 
-juce::AudioProcessorParameter* LyrebirdAudioProcessor::getBypassParameter() {
+juce::AudioProcessorParameter* LyrebirdAudioProcessor::getBypassParameter() const {
     return bypassParam;
 }
 
