@@ -28,6 +28,11 @@ Knob::Knob(const juce::String& labelText, FillMode fillMode)
     // ---- Rotary slider ----
     slider_.setSliderStyle(juce::Slider::RotaryHorizontalVerticalDrag);
 
+    // 270° arc: start at 7:30 (225°), end at 4:30 (495° = 135° + 360°).
+    slider_.setRotaryParameters(juce::MathConstants<float>::pi * 1.25f,
+                                juce::MathConstants<float>::pi * 2.75f,
+                                true);
+
     // The text box below is editable by clicking it.
     slider_.setTextBoxStyle(juce::Slider::TextBoxBelow,
                              false /*read-only*/, 60, 18);

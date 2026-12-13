@@ -21,8 +21,6 @@ public:
     ~LyrebirdLookAndFeel() override = default;
 
     // ---- Rotary slider ----
-    juce::Slider::RotaryParameters getSliderRotaryParameters() override;
-
     void drawRotarySlider(juce::Graphics&,
                           int x, int y, int width, int height,
                           float sliderPosProportional,

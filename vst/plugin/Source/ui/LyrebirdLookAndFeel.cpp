@@ -67,14 +67,6 @@ LyrebirdLookAndFeel::LyrebirdLookAndFeel() {
 // Rotary slider
 // ---------------------------------------------------------------------------
 
-juce::Slider::RotaryParameters LyrebirdLookAndFeel::getSliderRotaryParameters() {
-    // 270° arc: start at 7:30 (225° clockwise from 12 o'clock),
-    //           end   at 4:30 (135° clockwise from 12 o'clock + one full turn).
-    const float startAngle = juce::MathConstants<float>::pi * 1.25f; // 225°
-    const float endAngle   = juce::MathConstants<float>::pi * 2.75f; // 495° (= 135° + 360°)
-    return { startAngle, endAngle, true };
-}
-
 void LyrebirdLookAndFeel::drawRotarySlider(
     juce::Graphics& g,
     int x, int y, int width, int height,
