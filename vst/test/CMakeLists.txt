@@ -88,6 +88,7 @@ if(NOT LYREBIRD_STANDALONE_TESTS)
     target_link_libraries(test_plugin_processor
         PRIVATE
             LyrebirdVST_SharedCode
+            juce::juce_audio_processors
             Catch2::Catch2WithMain
     )
 endif()
