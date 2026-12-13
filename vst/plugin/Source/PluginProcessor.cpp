@@ -287,6 +287,9 @@ bool LyrebirdAudioProcessor::hasEditor() const { return true; }
  *   - modelPath attribute (string)
  *   - editorScale attribute (float, default 1.0 until the editor rebuild)
  *   - <Parameters> child with the APVTS ValueTree
+ *
+ * The version attribute is reserved for future format changes; there is no
+ * legacy binary format to fall back to.
  */
 void LyrebirdAudioProcessor::getStateInformation(juce::MemoryBlock& destData) {
     juce::XmlElement root("LyrebirdState");
@@ -301,18 +304,11 @@ void LyrebirdAudioProcessor::getStateInformation(juce::MemoryBlock& destData) {
 }
 
 /**
- * Restore state.
- *
- * New format: versioned XML written by getStateInformation() above.
- *
- * Legacy format (written by the previous release):
- *   float  mix        (0.0–1.0)
- *   bool   bypass
- *   String modelPath
- *   int    modelSize  (ignored; new parameters take their defaults)
+ * Restore state from the versioned XML format written by getStateInformation().
+ * Unrecognised data (wrong tag name, corrupt binary) is silently ignored and
+ * parameters keep their constructor defaults.
  */
 void LyrebirdAudioProcessor::setStateInformation(const void* data, int sizeInBytes) {
-    // ---- Try new XML format first ----
     if (auto xmlState = juce::AudioProcessor::getXmlFromBinary(data, sizeInBytes)) {
         if (xmlState->hasTagName("LyrebirdState")) {
             // Restore APVTS parameters
@@ -330,40 +326,7 @@ void LyrebirdAudioProcessor::setStateInformation(const void* data, int sizeInByt
             }
 
             // TODO(#36): restore editorScale when editor rebuild lands
-            return;
         }
-    }
-
-    // ---- Fall back to legacy binary format ----
-    juce::MemoryInputStream stream(data, static_cast<size_t>(sizeInBytes), false);
-
-    if (stream.getNumBytesRemaining() >= 4) {
-        float mixVal = stream.readFloat();
-        if (dryWetParam != nullptr)
-            *dryWetParam = mixVal;
-    }
-
-    if (stream.getNumBytesRemaining() > 0) {
-        bool bypassVal = stream.readBool();
-        if (bypassParam != nullptr)
-            *bypassParam = bypassVal;
-    }
-
-    juce::String modelPath;
-    if (stream.getNumBytesRemaining() > 0)
-        modelPath = stream.readString();
-
-    // Trailing int is the old modelSize; read and discard it.
-    if (stream.getNumBytesRemaining() >= static_cast<juce::int64>(sizeof(int)))
-        stream.readInt();
-
-    // inputGain and outputGain keep their APVTS defaults (0.0 dB).
-
-    loadedModelPath_ = modelPath;
-    if (modelPath.isNotEmpty()) {
-        juce::File f(modelPath);
-        if (f.existsAsFile())
-            loadModel(f);
     }
 }
 
