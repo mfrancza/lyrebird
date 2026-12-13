@@ -108,6 +108,27 @@ TEST_CASE("LyrebirdAudioProcessor – round-trip with no model loaded", "[proces
     REQUIRE(proc2.getLoadedModelPath().isEmpty());
 }
 
+TEST_CASE("LyrebirdAudioProcessor – missing model file leaves path empty", "[processor]") {
+    // State XML referencing a file that does not exist on this machine must not
+    // leave loadedModelPath_ set to a stale value — getLoadedModelPath() and
+    // isModelLoaded() must stay consistent (both indicating "nothing loaded").
+    LyrebirdAudioProcessor proc;
+
+    // Build a versioned XML state manually, pointing to a path that cannot exist.
+    juce::XmlElement root("LyrebirdState");
+    root.setAttribute("version", 1);
+    root.setAttribute("modelPath", "/nonexistent/path/that/does/not/exist.json");
+    root.setAttribute("editorScale", 1.0);
+
+    juce::MemoryBlock stateData;
+    juce::AudioProcessor::copyXmlToBinary(root, stateData);
+
+    proc.setStateInformation(stateData.getData(), static_cast<int>(stateData.getSize()));
+
+    REQUIRE(proc.getLoadedModelPath().isEmpty());
+    REQUIRE(!proc.isModelLoaded());
+}
+
 TEST_CASE("LyrebirdAudioProcessor – unrecognised state data is ignored", "[processor]") {
     // Corrupt / foreign data must not crash or modify defaults.
     const char garbage[] = { 0x01, 0x02, 0x03, 0x04, 0x05 };

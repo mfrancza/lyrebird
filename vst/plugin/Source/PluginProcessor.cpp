@@ -316,9 +316,10 @@ void LyrebirdAudioProcessor::setStateInformation(const void* data, int sizeInByt
                 apvts_.replaceState(juce::ValueTree::fromXml(*paramsEl));
             }
 
-            // Restore model path
+            // Restore model path.  loadModel() sets loadedModelPath_ on success;
+            // if the file is missing we leave loadedModelPath_ empty so that
+            // getLoadedModelPath() and isModelLoaded() stay consistent.
             juce::String modelPath = xmlState->getStringAttribute("modelPath");
-            loadedModelPath_ = modelPath;
             if (modelPath.isNotEmpty()) {
                 juce::File f(modelPath);
                 if (f.existsAsFile())
