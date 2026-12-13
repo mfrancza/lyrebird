@@ -161,7 +161,8 @@ void LyrebirdAudioProcessor::processBlock(juce::AudioBuffer<float>& buffer,
         bypassGain_ = 0.0f;
     }
 
-    if (!neuralModel_ || !neuralModel_->isLoaded())
+    if (!neuralModel_      || !neuralModel_->isLoaded() ||
+        !neuralModelRight_ || !neuralModelRight_->isLoaded())
         return;
 
     // bypassParam: false = active (wet), true = bypassed (dry)
