@@ -3,7 +3,7 @@
 namespace lyrebird {
 
 // ---------------------------------------------------------------------------
-// Static property identifiers (must match those read in LyrebirdLookAndFeel)
+// Static property identifiers — also consumed by LyrebirdLookAndFeel::drawRotarySlider.
 // ---------------------------------------------------------------------------
 const juce::Identifier Knob::kFillModeId("fillMode");
 const juce::Identifier Knob::kActiveId("active");

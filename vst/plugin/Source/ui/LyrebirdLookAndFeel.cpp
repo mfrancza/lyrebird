@@ -1,14 +1,7 @@
 #include "LyrebirdLookAndFeel.h"
+#include "Knob.h"
 
 namespace lyrebird {
-
-// ---------------------------------------------------------------------------
-// Identifier keys used to pass knob properties through the JUCE system.
-// ---------------------------------------------------------------------------
-namespace {
-const juce::Identifier kFillModeId("fillMode"); // int: 0=Unipolar, 1=Bipolar
-const juce::Identifier kActiveId("active");     // bool
-} // namespace
 
 // ---------------------------------------------------------------------------
 // Construction
@@ -90,11 +83,11 @@ void LyrebirdLookAndFeel::drawRotarySlider(
     float endAngle,
     juce::Slider& slider)
 {
-    // Read knob properties.
+    // Read knob properties (keys defined in Knob.h).
     const int  fillModeInt = static_cast<int>(
-        slider.getProperties().getWithDefault(kFillModeId, 0));
+        slider.getProperties().getWithDefault(Knob::kFillModeId, 0));
     const bool active = static_cast<bool>(
-        slider.getProperties().getWithDefault(kActiveId, true));
+        slider.getProperties().getWithDefault(Knob::kActiveId, true));
     const bool bipolar = (fillModeInt == 1);
 
     const float cx = static_cast<float>(x) + static_cast<float>(width)  * 0.5f;

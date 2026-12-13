@@ -12,7 +12,7 @@ namespace lyrebird {
  * sliders (knobs).  All colours are taken from Theme — no literals here.
  *
  * FillMode for rotary sliders is communicated through Slider component
- * properties (key: "fillMode", int: 0 = Unipolar, 1 = Bipolar) so that a
+ * properties (Knob::kFillModeId, int: 0 = Unipolar, 1 = Bipolar) so that a
  * single LookAndFeel instance can serve both gain knobs and the mix knob.
  */
 class LyrebirdLookAndFeel : public juce::LookAndFeel_V4 {
