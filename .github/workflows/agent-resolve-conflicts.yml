@@ -6,7 +6,7 @@ on:
   workflow_dispatch:
     inputs:
       pr_number:
-        description: 'PR number to resolve (skips conflict enumeration)'
+        description: "PR number to resolve (skips conflict enumeration)"
         required: false
 
 permissions:
@@ -15,13 +15,13 @@ permissions:
 
 jobs:
   resolve-conflicts:
-    uses: mfrancza/agentic-development-workflow/.github/workflows/agent-resolve-conflicts-reusable.yml@v0
+    uses: mfrancza/agentic-development-workflow/.github/workflows/agent-resolve-conflicts-reusable.yml@v0.5.0
     with:
       pr-number: ${{ inputs.pr_number || '' }}
       developer-author: app/mfrancza-developer-agent
       escalation-assignee: ${{ github.repository_owner }}
-      image: ghcr.io/mfrancza/agentic-development-workflow/developer:v0
-      helpers-ref: v0
+      image: ghcr.io/mfrancza/agentic-development-workflow/developer:v0.5.0
+      helpers-ref: v0.5.0
     secrets:
       DEVELOPER_APP_ID: ${{ secrets.DEVELOPER_APP_ID }}
       DEVELOPER_APP_PRIVATE_KEY: ${{ secrets.DEVELOPER_APP_PRIVATE_KEY }}
