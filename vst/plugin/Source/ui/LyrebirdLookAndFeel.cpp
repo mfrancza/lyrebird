@@ -52,7 +52,7 @@ LyrebirdLookAndFeel::LyrebirdLookAndFeel() {
     setColour(juce::TextEditor::highlightedTextColourId, Theme::text());
     setColour(juce::TextEditor::outlineColourId,       Theme::border());
     setColour(juce::TextEditor::focusedOutlineColourId, Theme::accent());
-    setColour(juce::TextEditor::caretColourId,          Theme::accent());
+    setColour(juce::CaretComponent::caretColourId,       Theme::accent());
 
     // Slider text box colours (picked up by any slider using this LAF)
     setColour(juce::Slider::textBoxTextColourId,       Theme::textSecondary());
