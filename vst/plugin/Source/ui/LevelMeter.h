@@ -48,7 +48,7 @@ public:
     /** Clear the latched clip indicator. */
     void clearClip() noexcept;
 
-    /** Reset ballistics and clear the clip indicator. */
+    /** Reset ballistics and clear the clip indicator. Must be called from the message thread. */
     void reset() noexcept;
 
     // ---- Component ----
