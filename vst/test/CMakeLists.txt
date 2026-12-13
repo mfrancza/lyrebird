@@ -71,9 +71,10 @@ target_link_libraries(test_neural_model
 # ---------------------------------------------------------------------------
 # Plugin processor tests (JUCE-linked, requires parent project)
 #
-# Links against LyrebirdVST_SharedCode – the object library automatically
-# created by juce_add_plugin – so all plugin source files (processor + DSP)
-# and their JUCE compile definitions are inherited.
+# Links against Lyrebird_SharedCode – the shared-code static library
+# created by juce_add_plugin (named after PRODUCT_NAME "Lyrebird") – so all
+# plugin source files (processor + DSP) and their JUCE compile definitions
+# are inherited.
 # ---------------------------------------------------------------------------
 if(NOT LYREBIRD_STANDALONE_TESTS)
     add_executable(test_plugin_processor
@@ -93,7 +94,7 @@ if(NOT LYREBIRD_STANDALONE_TESTS)
 
     target_link_libraries(test_plugin_processor
         PRIVATE
-            LyrebirdVST_SharedCode
+            Lyrebird_SharedCode
             juce::juce_audio_processors
             Catch2::Catch2WithMain
     )
