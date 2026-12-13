@@ -153,6 +153,17 @@ jobs:
             libglu1-mesa-dev \
             mesa-common-dev
 
+      - name: Install Python for test model generation
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: Generate test model
+        working-directory: vst/test
+        run: |
+          pip install numpy
+          python generate_test_model.py
+
       - name: Configure CMake
         working-directory: vst
         run: |
