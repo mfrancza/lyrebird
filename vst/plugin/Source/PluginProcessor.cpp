@@ -73,7 +73,7 @@ LyrebirdAudioProcessor::LyrebirdAudioProcessor()
     dryWetParam    = dynamic_cast<juce::AudioParameterFloat*>(apvts_.getParameter("dryWet"));
     bypassParam    = dynamic_cast<juce::AudioParameterBool*> (apvts_.getParameter("bypass"));
     inputGainParam = dynamic_cast<juce::AudioParameterFloat*>(apvts_.getParameter("inputGain"));
-    outputGainParam= dynamic_cast<juce::AudioParameterFloat*>(apvts_.getParameter("outputGain"));
+    outputGainParam = dynamic_cast<juce::AudioParameterFloat*>(apvts_.getParameter("outputGain"));
 
     jassert(dryWetParam != nullptr);
     jassert(bypassParam != nullptr);
