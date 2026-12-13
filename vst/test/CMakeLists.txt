@@ -85,6 +85,12 @@ if(NOT LYREBIRD_STANDALONE_TESTS)
             ${CMAKE_CURRENT_SOURCE_DIR}/../plugin/Source
     )
 
+    target_compile_definitions(test_plugin_processor
+        PRIVATE
+            JUCE_WEB_BROWSER=0
+            JUCE_USE_CURL=0
+    )
+
     target_link_libraries(test_plugin_processor
         PRIVATE
             LyrebirdVST_SharedCode
