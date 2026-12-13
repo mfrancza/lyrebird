@@ -1,28 +1,91 @@
 #include "PluginProcessor.h"
-#include "PluginEditor.h"
+
+// createEditor() is defined in PluginEditor.cpp to decouple the editor from
+// the processor compilation unit.  Forward-declare the editor here so that
+// hasEditor() / createEditor() can compile without pulling in the full header.
+class LyrebirdAudioProcessorEditor;
+
+// ---------------------------------------------------------------------------
+// Parameter layout
+// ---------------------------------------------------------------------------
+
+juce::AudioProcessorValueTreeState::ParameterLayout
+LyrebirdAudioProcessor::createParameterLayout() {
+    juce::AudioProcessorValueTreeState::ParameterLayout layout;
+
+    // Mix (dry/wet), 0–1 internally, displayed as 0–100 %
+    layout.add(std::make_unique<juce::AudioParameterFloat>(
+        juce::ParameterID{"dryWet", 1},
+        "Mix",
+        juce::NormalisableRange<float>{0.0f, 1.0f, 0.01f},
+        1.0f,
+        juce::String{},
+        juce::AudioProcessorParameter::genericParameter,
+        [](float v, int) {
+            return juce::String(juce::roundToInt(v * 100.0f)) + " %";
+        },
+        [](const juce::String& t) {
+            return t.removeCharacters("%").trim().getFloatValue() / 100.0f;
+        }));
+
+    // Bypass toggle
+    layout.add(std::make_unique<juce::AudioParameterBool>(
+        juce::ParameterID{"bypass", 1},
+        "Bypass",
+        false));
+
+    // Input gain: −24 to +24 dB, 0.1 dB steps, default 0.0 dB
+    // Declared here; audible effect added in the audio-path task (#33).
+    layout.add(std::make_unique<juce::AudioParameterFloat>(
+        juce::ParameterID{"inputGain", 1},
+        "Input Gain",
+        juce::NormalisableRange<float>{-24.0f, 24.0f, 0.1f},
+        0.0f,
+        " dB"));
+
+    // Output gain: −24 to +24 dB, 0.1 dB steps, default 0.0 dB
+    // Declared here; audible effect added in the audio-path task (#33).
+    layout.add(std::make_unique<juce::AudioParameterFloat>(
+        juce::ParameterID{"outputGain", 1},
+        "Output Gain",
+        juce::NormalisableRange<float>{-24.0f, 24.0f, 0.1f},
+        0.0f,
+        " dB"));
+
+    return layout;
+}
+
+// ---------------------------------------------------------------------------
+// Constructor / destructor
+// ---------------------------------------------------------------------------
 
 LyrebirdAudioProcessor::LyrebirdAudioProcessor()
     : AudioProcessor(BusesProperties()
                          .withInput("Input", juce::AudioChannelSet::stereo(), true)
                          .withOutput("Output", juce::AudioChannelSet::stereo(), true)),
-      currentModelSize_(lyrebird::ModelSize::Large),
+      // apvts_ must come first so parameters are registered before models load.
+      // Member init order follows the declaration order in the header.
+      apvts_(*this, nullptr, "Parameters", createParameterLayout()),
       neuralModel_(lyrebird::ModelFactory::create(lyrebird::ModelSize::Large)),
       neuralModelRight_(lyrebird::ModelFactory::create(lyrebird::ModelSize::Large)) {
-    // Create parameters
-    addParameter(dryWetParam = new juce::AudioParameterFloat(
-        "dryWet", "Dry/Wet", 0.0f, 1.0f, 1.0f));
 
-    addParameter(bypassParam = new juce::AudioParameterBool(
-        "bypass", "Bypass", false));
+    // Cache typed pointers into the APVTS-owned parameters for audio-thread use
+    dryWetParam    = dynamic_cast<juce::AudioParameterFloat*>(apvts_.getParameter("dryWet"));
+    bypassParam    = dynamic_cast<juce::AudioParameterBool*> (apvts_.getParameter("bypass"));
+    inputGainParam = dynamic_cast<juce::AudioParameterFloat*>(apvts_.getParameter("inputGain"));
+    outputGainParam= dynamic_cast<juce::AudioParameterFloat*>(apvts_.getParameter("outputGain"));
 
-    // Model size parameter (Small=0, Medium=1, Large=2)
-    addParameter(modelSizeParam = new juce::AudioParameterChoice(
-        "modelSize", "Model Size",
-        juce::StringArray{"Small", "Medium", "Large"},
-        2));  // Default to Large
+    jassert(dryWetParam != nullptr);
+    jassert(bypassParam != nullptr);
+    jassert(inputGainParam != nullptr);
+    jassert(outputGainParam != nullptr);
 }
 
 LyrebirdAudioProcessor::~LyrebirdAudioProcessor() = default;
+
+// ---------------------------------------------------------------------------
+// AudioProcessor identity / MIDI stubs
+// ---------------------------------------------------------------------------
 
 const juce::String LyrebirdAudioProcessor::getName() const {
     return JucePlugin_Name;
@@ -32,9 +95,7 @@ bool LyrebirdAudioProcessor::acceptsMidi() const { return false; }
 bool LyrebirdAudioProcessor::producesMidi() const { return false; }
 bool LyrebirdAudioProcessor::isMidiEffect() const { return false; }
 
-double LyrebirdAudioProcessor::getTailLengthSeconds() const {
-    return 0.0;
-}
+double LyrebirdAudioProcessor::getTailLengthSeconds() const { return 0.0; }
 
 int LyrebirdAudioProcessor::getNumPrograms() { return 1; }
 int LyrebirdAudioProcessor::getCurrentProgram() { return 0; }
@@ -42,139 +103,127 @@ void LyrebirdAudioProcessor::setCurrentProgram(int) {}
 const juce::String LyrebirdAudioProcessor::getProgramName(int) { return {}; }
 void LyrebirdAudioProcessor::changeProgramName(int, const juce::String&) {}
 
+// ---------------------------------------------------------------------------
+// Bypass parameter (host bypass integration)
+// ---------------------------------------------------------------------------
+
+juce::AudioProcessorParameter* LyrebirdAudioProcessor::getBypassParameter() {
+    return bypassParam;
+}
+
+// ---------------------------------------------------------------------------
+// Prepare / release
+// ---------------------------------------------------------------------------
+
 void LyrebirdAudioProcessor::prepareToPlay(double sampleRate, int /*samplesPerBlock*/) {
     currentSampleRate_ = sampleRate;
 
-    // Reset model state
-    if (neuralModel_) neuralModel_->reset();
+    if (neuralModel_)      neuralModel_->reset();
     if (neuralModelRight_) neuralModelRight_->reset();
 
-    // Warm up models to pre-populate CPU caches and avoid choppy audio at startup
-    if (neuralModel_) neuralModel_->warmup(100);
+    if (neuralModel_)      neuralModel_->warmup(100);
     if (neuralModelRight_) neuralModelRight_->warmup(100);
 
-    // Report latency to DAW for automatic compensation
     setLatencySamples(neuralModel_ ? neuralModel_->getLatencySamples() : 0);
 }
 
-void LyrebirdAudioProcessor::releaseResources() {
-    // Nothing to release
-}
+void LyrebirdAudioProcessor::releaseResources() {}
 
 bool LyrebirdAudioProcessor::isBusesLayoutSupported(const BusesLayout& layouts) const {
-    // Support mono and stereo
     if (layouts.getMainOutputChannelSet() != juce::AudioChannelSet::mono()
         && layouts.getMainOutputChannelSet() != juce::AudioChannelSet::stereo())
         return false;
 
-    // Input and output must match
     if (layouts.getMainOutputChannelSet() != layouts.getMainInputChannelSet())
         return false;
 
     return true;
 }
 
+// ---------------------------------------------------------------------------
+// Audio processing
+// ---------------------------------------------------------------------------
+
 void LyrebirdAudioProcessor::processBlock(juce::AudioBuffer<float>& buffer,
                                           juce::MidiBuffer& /*midiMessages*/) {
     juce::ScopedNoDenormals noDenormals;
 
-    auto totalNumInputChannels = getTotalNumInputChannels();
+    auto totalNumInputChannels  = getTotalNumInputChannels();
     auto totalNumOutputChannels = getTotalNumOutputChannels();
 
-    // Clear any extra output channels
     for (auto i = totalNumInputChannels; i < totalNumOutputChannels; ++i)
         buffer.clear(i, 0, buffer.getNumSamples());
 
-    // Check for pending model swap (atomic check, then swap at safe point)
     if (modelSwapPending_.load(std::memory_order_acquire)) {
-        // Swap staging models with active models
-        std::swap(neuralModel_, stagingModel_);
+        std::swap(neuralModel_,      stagingModel_);
         std::swap(neuralModelRight_, stagingModelRight_);
         modelSwapPending_.store(false, std::memory_order_release);
-
-        // Reset bypass gain to smoothly fade in new model
         bypassGain_ = 0.0f;
     }
 
-    // No model loaded - pass through unchanged
-    if (!neuralModel_ || !neuralModel_->isLoaded()) {
+    if (!neuralModel_ || !neuralModel_->isLoaded())
         return;
-    }
 
-    // Target bypass gain: 0 = bypassed (dry only), 1 = active (use model)
+    // bypassParam: false = active (wet), true = bypassed (dry)
     float targetBypassGain = bypassParam->get() ? 0.0f : 1.0f;
-
-    // Calculate fade rate based on current sample rate
-    float fadeRate = 1.0f / (BYPASS_FADE_SAMPLES * static_cast<float>(currentSampleRate_ / 44100.0));
-
+    float fadeRate = 1.0f / (BYPASS_FADE_SAMPLES
+                              * static_cast<float>(currentSampleRate_ / 44100.0));
     float dryWet = dryWetParam->get();
 
-    // Process each sample
+    // Note: inputGain and outputGain are declared but have no audible effect
+    // yet; they will be wired into the signal path in the audio-path task (#33).
+
     for (int sample = 0; sample < buffer.getNumSamples(); ++sample) {
-        // Smooth bypass transition
-        if (bypassGain_ < targetBypassGain) {
-            bypassGain_ = std::min(bypassGain_ + fadeRate, targetBypassGain);
-        } else if (bypassGain_ > targetBypassGain) {
-            bypassGain_ = std::max(bypassGain_ - fadeRate, targetBypassGain);
-        }
+        bypassGain_ = (bypassGain_ < targetBypassGain)
+                        ? std::min(bypassGain_ + fadeRate, targetBypassGain)
+                        : std::max(bypassGain_ - fadeRate, targetBypassGain);
 
-        // Process left channel (or mono)
         if (totalNumInputChannels >= 1) {
-            float* channelData = buffer.getWritePointer(0);
-            float drySignal = channelData[sample];
-            float wetSignal = neuralModel_->processSample(drySignal);
-            // Apply dry/wet mix, then apply bypass fade
-            float processedSignal = drySignal * (1.0f - dryWet) + wetSignal * dryWet;
-            channelData[sample] = drySignal * (1.0f - bypassGain_) + processedSignal * bypassGain_;
+            float* ch    = buffer.getWritePointer(0);
+            float dry    = ch[sample];
+            float wet    = neuralModel_->processSample(dry);
+            float mixed  = dry * (1.0f - dryWet) + wet * dryWet;
+            ch[sample]   = dry * (1.0f - bypassGain_) + mixed * bypassGain_;
         }
 
-        // Process right channel (separate model instance for stereo)
         if (totalNumInputChannels >= 2) {
-            float* channelData = buffer.getWritePointer(1);
-            float drySignal = channelData[sample];
-            float wetSignal = neuralModelRight_->processSample(drySignal);
-            // Apply dry/wet mix, then apply bypass fade
-            float processedSignal = drySignal * (1.0f - dryWet) + wetSignal * dryWet;
-            channelData[sample] = drySignal * (1.0f - bypassGain_) + processedSignal * bypassGain_;
+            float* ch    = buffer.getWritePointer(1);
+            float dry    = ch[sample];
+            float wet    = neuralModelRight_->processSample(dry);
+            float mixed  = dry * (1.0f - dryWet) + wet * dryWet;
+            ch[sample]   = dry * (1.0f - bypassGain_) + mixed * bypassGain_;
         }
     }
 }
 
+// ---------------------------------------------------------------------------
+// Model loading
+// ---------------------------------------------------------------------------
+
 bool LyrebirdAudioProcessor::loadModel(const juce::File& modelFile) {
     std::string path = modelFile.getFullPathName().toStdString();
 
-    // Create new staging models with current size
-    auto newModel = lyrebird::ModelFactory::create(currentModelSize_);
+    auto newModel      = lyrebird::ModelFactory::create(currentModelSize_);
     auto newModelRight = lyrebird::ModelFactory::create(currentModelSize_);
 
-    // Load into staging models (UI thread)
     bool success = newModel->loadModel(path);
-    if (success) {
+    if (success)
         success = newModelRight->loadModel(path);
-    }
 
     if (success) {
-        // Reset the new models
         newModel->reset();
         newModelRight->reset();
 
-        // Store staging models and signal swap
-        stagingModel_ = std::move(newModel);
+        stagingModel_      = std::move(newModel);
         stagingModelRight_ = std::move(newModelRight);
 
         loadedModelPath_ = modelFile.getFullPathName();
-
-        // Signal audio thread to perform swap
         modelSwapPending_.store(true, std::memory_order_release);
 
-        // Clear any previous error
-        {
-            const juce::ScopedLock sl(errorLock_);
-            lastModelError_.clear();
-            lastErrorPending_.store(false, std::memory_order_release);
-        }
+        const juce::ScopedLock sl(errorLock_);
+        lastModelError_.clear();
+        lastErrorPending_.store(false, std::memory_order_release);
     } else {
-        // Store error for UI retrieval
         const juce::ScopedLock sl(errorLock_);
         lastModelError_ = juce::String(newModel->getLastError());
         lastErrorPending_.store(true, std::memory_order_release);
@@ -189,42 +238,22 @@ juce::String LyrebirdAudioProcessor::getLastModelError() const {
 }
 
 void LyrebirdAudioProcessor::setModelSize(lyrebird::ModelSize size) {
-    if (size == currentModelSize_) {
+    if (size == currentModelSize_)
         return;
-    }
 
-    // Create new models with the specified size
-    auto newModel = lyrebird::ModelFactory::create(size);
+    auto newModel      = lyrebird::ModelFactory::create(size);
     auto newModelRight = lyrebird::ModelFactory::create(size);
 
-    // If we have a loaded model path, try to reload with new size
-    // Note: The loaded model may not match the new size - that's expected
-    // User will need to load a compatible model
-
-    // Store in staging for thread-safe swap
-    stagingModel_ = std::move(newModel);
+    stagingModel_      = std::move(newModel);
     stagingModelRight_ = std::move(newModelRight);
 
     currentModelSize_ = size;
-
-    // Update the parameter if it doesn't match
-    int paramIndex = static_cast<int>(size);
-    if (modelSizeParam->getIndex() != paramIndex) {
-        *modelSizeParam = paramIndex;
-    }
-
-    // Signal audio thread to perform swap
     modelSwapPending_.store(true, std::memory_order_release);
-
-    // Clear loaded model path since we're switching sizes
     loadedModelPath_.clear();
 
-    // Clear any previous error
-    {
-        const juce::ScopedLock sl(errorLock_);
-        lastModelError_.clear();
-        lastErrorPending_.store(false, std::memory_order_release);
-    }
+    const juce::ScopedLock sl(errorLock_);
+    lastModelError_.clear();
+    lastErrorPending_.store(false, std::memory_order_release);
 }
 
 int LyrebirdAudioProcessor::getModelBufferLength() const {
@@ -239,58 +268,106 @@ int LyrebirdAudioProcessor::getModelNumLayers() const {
     return lyrebird::getNumLayersForSize(currentModelSize_);
 }
 
-bool LyrebirdAudioProcessor::hasEditor() const {
-    return true;
-}
+// ---------------------------------------------------------------------------
+// Editor
+// ---------------------------------------------------------------------------
 
-juce::AudioProcessorEditor* LyrebirdAudioProcessor::createEditor() {
-    return new LyrebirdAudioProcessorEditor(*this);
-}
+bool LyrebirdAudioProcessor::hasEditor() const { return true; }
 
+// createEditor() is defined in PluginEditor.cpp
+
+// ---------------------------------------------------------------------------
+// State persistence
+// ---------------------------------------------------------------------------
+
+/**
+ * Serialise state as versioned XML containing:
+ *   - version attribute (int)
+ *   - modelPath attribute (string)
+ *   - editorScale attribute (float, default 1.0 until the editor rebuild)
+ *   - <Parameters> child with the APVTS ValueTree
+ */
 void LyrebirdAudioProcessor::getStateInformation(juce::MemoryBlock& destData) {
-    // Save current state
-    juce::MemoryOutputStream stream(destData, true);
+    juce::XmlElement root("LyrebirdState");
+    root.setAttribute("version", 1);
+    root.setAttribute("modelPath", loadedModelPath_);
+    root.setAttribute("editorScale", 1.0);
 
-    stream.writeFloat(*dryWetParam);
-    stream.writeBool(*bypassParam);
-    stream.writeString(loadedModelPath_);
-    stream.writeInt(static_cast<int>(currentModelSize_));
+    if (auto paramsXml = apvts_.copyState().createXml())
+        root.addChildElement(paramsXml.release());
+
+    juce::AudioProcessor::copyXmlToBinary(root, destData);
 }
 
+/**
+ * Restore state.
+ *
+ * New format: versioned XML written by getStateInformation() above.
+ *
+ * Legacy format (written by the previous release):
+ *   float  mix        (0.0–1.0)
+ *   bool   bypass
+ *   String modelPath
+ *   int    modelSize  (ignored; new parameters take their defaults)
+ */
 void LyrebirdAudioProcessor::setStateInformation(const void* data, int sizeInBytes) {
-    // Restore saved state
+    // ---- Try new XML format first ----
+    if (auto xmlState = juce::AudioProcessor::getXmlFromBinary(data, sizeInBytes)) {
+        if (xmlState->hasTagName("LyrebirdState")) {
+            // Restore APVTS parameters
+            if (auto* paramsEl = xmlState->getChildByName(apvts_.state.getType())) {
+                apvts_.replaceState(juce::ValueTree::fromXml(*paramsEl));
+            }
+
+            // Restore model path
+            juce::String modelPath = xmlState->getStringAttribute("modelPath");
+            loadedModelPath_ = modelPath;
+            if (modelPath.isNotEmpty()) {
+                juce::File f(modelPath);
+                if (f.existsAsFile())
+                    loadModel(f);
+            }
+            return;
+        }
+    }
+
+    // ---- Fall back to legacy binary format ----
     juce::MemoryInputStream stream(data, static_cast<size_t>(sizeInBytes), false);
 
-    if (stream.getNumBytesRemaining() > 0) {
-        *dryWetParam = stream.readFloat();
+    if (stream.getNumBytesRemaining() >= 4) {
+        float mixVal = stream.readFloat();
+        if (dryWetParam != nullptr)
+            *dryWetParam = mixVal;
     }
+
     if (stream.getNumBytesRemaining() > 0) {
-        *bypassParam = stream.readBool();
+        bool bypassVal = stream.readBool();
+        if (bypassParam != nullptr)
+            *bypassParam = bypassVal;
     }
 
     juce::String modelPath;
-    if (stream.getNumBytesRemaining() > 0) {
+    if (stream.getNumBytesRemaining() > 0)
         modelPath = stream.readString();
-    }
 
-    // Restore model size (defaults to Large for backwards compatibility)
-    if (stream.getNumBytesRemaining() >= sizeof(int)) {
-        int sizeInt = stream.readInt();
-        if (sizeInt >= 0 && sizeInt <= 2) {
-            setModelSize(static_cast<lyrebird::ModelSize>(sizeInt));
-        }
-    }
+    // Trailing int is the old modelSize; read and discard it.
+    if (stream.getNumBytesRemaining() >= static_cast<juce::int64>(sizeof(int)))
+        stream.readInt();
 
-    // Load model after setting size
+    // inputGain and outputGain keep their APVTS defaults (0.0 dB).
+
+    loadedModelPath_ = modelPath;
     if (modelPath.isNotEmpty()) {
-        juce::File modelFile(modelPath);
-        if (modelFile.existsAsFile()) {
-            loadModel(modelFile);
-        }
+        juce::File f(modelPath);
+        if (f.existsAsFile())
+            loadModel(f);
     }
 }
 
-// This creates new instances of the plugin
+// ---------------------------------------------------------------------------
+// Plugin entry point
+// ---------------------------------------------------------------------------
+
 juce::AudioProcessor* JUCE_CALLTYPE createPluginFilter() {
     return new LyrebirdAudioProcessor();
 }

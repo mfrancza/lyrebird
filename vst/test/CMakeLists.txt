@@ -1,6 +1,9 @@
 # Unit tests for Lyrebird DSP components
 #
-# Can be built standalone or as part of the main project
+# Can be built standalone or as part of the main project.
+# test_plugin_processor requires the JUCE-linked shared code and is only
+# built when this directory is included from the top-level CMakeLists.txt
+# (i.e. not when built standalone).
 
 # Only set project if building standalone
 if(CMAKE_SOURCE_DIR STREQUAL CMAKE_CURRENT_SOURCE_DIR)
@@ -28,7 +31,9 @@ if(LYREBIRD_STANDALONE_TESTS AND NOT TARGET RTNeural)
     add_subdirectory(${CMAKE_CURRENT_SOURCE_DIR}/../modules/RTNeural rtneural_build)
 endif()
 
-# Ring buffer tests (no RTNeural dependency)
+# ---------------------------------------------------------------------------
+# Ring buffer tests (no RTNeural or JUCE dependency)
+# ---------------------------------------------------------------------------
 add_executable(test_ring_buffer
     test_ring_buffer.cpp
 )
@@ -43,7 +48,9 @@ target_link_libraries(test_ring_buffer
         Catch2::Catch2WithMain
 )
 
-# Neural model tests
+# ---------------------------------------------------------------------------
+# Neural model tests (RTNeural, no JUCE)
+# ---------------------------------------------------------------------------
 add_executable(test_neural_model
     test_neural_model.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/../plugin/Source/dsp/NeuralFIRModel.cpp
@@ -61,7 +68,35 @@ target_link_libraries(test_neural_model
         RTNeural
 )
 
-# Register tests with CTest
+# ---------------------------------------------------------------------------
+# Plugin processor tests (JUCE-linked, requires parent project)
+#
+# Links against LyrebirdVST_SharedCode – the object library automatically
+# created by juce_add_plugin – so all plugin source files (processor + DSP)
+# and their JUCE compile definitions are inherited.
+# ---------------------------------------------------------------------------
+if(NOT LYREBIRD_STANDALONE_TESTS)
+    add_executable(test_plugin_processor
+        test_plugin_processor.cpp
+    )
+
+    target_include_directories(test_plugin_processor
+        PRIVATE
+            ${CMAKE_CURRENT_SOURCE_DIR}/../plugin/Source
+    )
+
+    target_link_libraries(test_plugin_processor
+        PRIVATE
+            LyrebirdVST_SharedCode
+            Catch2::Catch2WithMain
+    )
+
+    catch_discover_tests(test_plugin_processor)
+endif()
+
+# ---------------------------------------------------------------------------
+# Register DSP tests with CTest
+# ---------------------------------------------------------------------------
 include(CTest)
 include(Catch)
 catch_discover_tests(test_ring_buffer)

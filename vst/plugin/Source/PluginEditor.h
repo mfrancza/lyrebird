@@ -7,17 +7,14 @@
 /**
  * Lyrebird VST3 Plugin Editor (GUI)
  *
- * Provides controls for:
- * - Loading neural FIR models
- * - Model size selection (Small/Medium/Large)
- * - Dry/Wet mix
- * - Bypass toggle
- * - Model information display
+ * Minimal editor kept compiling while the full UI rebuild (issue #36) is in
+ * progress.  Controls for model loading, dry/wet mix and bypass are still
+ * functional.  The model-size combo-box has been removed (size is now detected
+ * automatically from the model file, per the design spec).
  */
 class LyrebirdAudioProcessorEditor : public juce::AudioProcessorEditor,
                                      public juce::Button::Listener,
-                                     public juce::Slider::Listener,
-                                     public juce::ComboBox::Listener {
+                                     public juce::Slider::Listener {
 public:
     explicit LyrebirdAudioProcessorEditor(LyrebirdAudioProcessor&);
     ~LyrebirdAudioProcessorEditor() override;
@@ -27,20 +24,17 @@ public:
 
     void buttonClicked(juce::Button* button) override;
     void sliderValueChanged(juce::Slider* slider) override;
-    void comboBoxChanged(juce::ComboBox* comboBox) override;
 
 private:
     LyrebirdAudioProcessor& audioProcessor;
 
     // GUI Components
-    juce::TextButton loadModelButton;
+    juce::TextButton  loadModelButton;
     juce::ToggleButton bypassButton;
-    juce::Slider dryWetSlider;
-    juce::Label dryWetLabel;
-    juce::Label modelInfoLabel;
-    juce::Label titleLabel;
-    juce::ComboBox modelSizeCombo;
-    juce::Label modelSizeLabel;
+    juce::Slider      dryWetSlider;
+    juce::Label       dryWetLabel;
+    juce::Label       modelInfoLabel;
+    juce::Label       titleLabel;
 
     // File chooser
     std::unique_ptr<juce::FileChooser> fileChooser;
