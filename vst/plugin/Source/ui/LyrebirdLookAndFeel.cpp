@@ -100,10 +100,12 @@ void LyrebirdLookAndFeel::drawRotarySlider(
                                                   juce::PathStrokeType::rounded));
     }
 
+    // Current angle is used by both the fill arc and the pointer line.
+    const float currentAngle = startAngle
+                             + sliderPosProportional * (endAngle - startAngle);
+
     // ---- Value fill arc ----
     {
-        const float currentAngle = startAngle
-                                 + sliderPosProportional * (endAngle - startAngle);
         const juce::Colour fillColour =
             active ? Theme::accent() : Theme::textDisabled();
 
@@ -143,8 +145,6 @@ void LyrebirdLookAndFeel::drawRotarySlider(
 
     // ---- Pointer line ----
     {
-        const float currentAngle = startAngle
-                                 + sliderPosProportional * (endAngle - startAngle);
         const float innerFrac = 0.25f;
         const float outerFrac = 0.80f;
 

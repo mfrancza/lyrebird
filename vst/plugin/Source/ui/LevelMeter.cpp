@@ -9,7 +9,7 @@ namespace lyrebird {
 LevelMeter::LevelMeter(ScaleSide scaleSide)
     : scaleSide_(scaleSide)
 {
-    ballistics_.reset();
+    // MeterBallistics default constructor calls reset(); no explicit call needed here.
 }
 
 LevelMeter::~LevelMeter() {
