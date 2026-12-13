@@ -71,10 +71,12 @@ target_link_libraries(test_neural_model
 # ---------------------------------------------------------------------------
 # Plugin processor tests (JUCE-linked, requires parent project)
 #
-# Links against Lyrebird_SharedCode – the shared-code static library
-# created by juce_add_plugin (named after PRODUCT_NAME "Lyrebird") – so all
-# plugin source files (processor + DSP) and their JUCE compile definitions
-# are inherited.
+# Links against LyrebirdVST – the CMake target created by juce_add_plugin.
+# JUCE creates a STATIC library named LyrebirdVST (OUTPUT_NAME
+# "Lyrebird_SharedCode") that contains all compiled plugin source files and
+# their JUCE compile definitions.  RTNeural is a PRIVATE dependency of
+# LyrebirdVST and is not propagated automatically, so it must be linked
+# explicitly here.
 # ---------------------------------------------------------------------------
 if(NOT LYREBIRD_STANDALONE_TESTS)
     add_executable(test_plugin_processor
@@ -94,8 +96,9 @@ if(NOT LYREBIRD_STANDALONE_TESTS)
 
     target_link_libraries(test_plugin_processor
         PRIVATE
-            Lyrebird_SharedCode
+            LyrebirdVST
             juce::juce_audio_processors
+            RTNeural
             Catch2::Catch2WithMain
     )
 endif()
