@@ -5,10 +5,11 @@
 # For Windows builds, use build-windows.bat or GitHub Actions.
 #
 # Usage:
-#   ./build.sh          # Build the plugin
-#   ./build.sh test     # Build and run tests
-#   ./build.sh shell    # Open interactive shell
-#   ./build.sh clean    # Remove build artifacts
+#   ./build.sh            # Build the plugin
+#   ./build.sh test       # Build and run tests
+#   ./build.sh snapshot   # Build and run the UI snapshot tool (writes PNGs)
+#   ./build.sh shell      # Open interactive shell
+#   ./build.sh clean      # Remove build artifacts
 #
 
 set -e
@@ -59,6 +60,25 @@ case "${1:-build}" in
         "
         ;;
 
+    snapshot)
+        build_image
+        echo "Building and running Lyrebird UI snapshot tool..."
+        run_docker "$IMAGE_NAME" bash -c "
+            git submodule update --init --recursive &&
+            cmake -B build -DCMAKE_BUILD_TYPE=Release \
+                -DBUILD_SNAPSHOT_TOOL=ON \
+                -DJUCE_COPY_PLUGIN_AFTER_BUILD=OFF &&
+            cmake --build build --config Release \
+                --target lyrebird_ui_snapshot -j\$(nproc) &&
+            mkdir -p ui-snapshots &&
+            xvfb-run -a build/tools/ui_snapshot/lyrebird_ui_snapshot_artefacts/Release/lyrebird_ui_snapshot \
+                --output ui-snapshots \
+                --model test/fixtures/test_model.json
+        "
+        echo ""
+        echo "Snapshots written to: vst/ui-snapshots/"
+        ;;
+
     shell)
         build_image
         echo "Opening interactive shell..."
@@ -77,7 +97,7 @@ case "${1:-build}" in
         ;;
 
     *)
-        echo "Usage: $0 {build|test|shell|clean|rebuild}"
+        echo "Usage: $0 {build|test|snapshot|shell|clean|rebuild}"
         exit 1
         ;;
 esac
