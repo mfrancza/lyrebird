@@ -43,6 +43,9 @@ public:
     void getStateInformation(juce::MemoryBlock& destData) override;
     void setStateInformation(const void* data, int sizeInBytes) override;
 
+    // Returns the bypass parameter so the host's bypass button drives it
+    juce::AudioProcessorParameter* getBypassParameter() const override;
+
     // Model loading
     bool loadModel(const juce::File& modelFile);
     bool isModelLoaded() const { return neuralModel_ && neuralModel_->isLoaded(); }
@@ -50,17 +53,24 @@ public:
     juce::String getLastModelError() const;
     bool hasModelSwapPending() const { return modelSwapPending_.load(); }
 
-    // Model size management
+    // Model size management (internal; size will be detected from file in issue #32)
     lyrebird::ModelSize getModelSize() const { return currentModelSize_; }
     void setModelSize(lyrebird::ModelSize size);
     int getModelBufferLength() const;
     int getModelHiddenSize() const;
     int getModelNumLayers() const;
 
-    // Parameters
+    // Parameter access via APVTS
+    juce::AudioProcessorValueTreeState apvts_;
+
+    // Typed parameter pointers (owned by apvts_, provided here for convenience)
     juce::AudioParameterFloat* dryWetParam = nullptr;
-    juce::AudioParameterBool* bypassParam = nullptr;
-    juce::AudioParameterChoice* modelSizeParam = nullptr;
+    juce::AudioParameterBool*  bypassParam = nullptr;
+    juce::AudioParameterFloat* inputGainParam = nullptr;
+    juce::AudioParameterFloat* outputGainParam = nullptr;
+
+    // Build the APVTS parameter layout
+    static juce::AudioProcessorValueTreeState::ParameterLayout createParameterLayout();
 
 private:
     // Active models used by audio thread (using IModel interface)
