@@ -11,10 +11,15 @@
  * progress.  Controls for model loading, dry/wet mix and bypass are still
  * functional.  The model-size combo-box has been removed (size is now detected
  * automatically from the model file, per the design spec).
+ *
+ * Implements juce::ChangeListener to receive model status updates from the
+ * processor so that a model loaded by setStateInformation() while the editor
+ * is open is immediately reflected in the UI.
  */
 class LyrebirdAudioProcessorEditor : public juce::AudioProcessorEditor,
                                      public juce::Button::Listener,
-                                     public juce::Slider::Listener {
+                                     public juce::Slider::Listener,
+                                     public juce::ChangeListener {
 public:
     explicit LyrebirdAudioProcessorEditor(LyrebirdAudioProcessor&);
     ~LyrebirdAudioProcessorEditor() override;
@@ -24,6 +29,7 @@ public:
 
     void buttonClicked(juce::Button* button) override;
     void sliderValueChanged(juce::Slider* slider) override;
+    void changeListenerCallback(juce::ChangeBroadcaster* source) override;
 
 private:
     LyrebirdAudioProcessor& audioProcessor;

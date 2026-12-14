@@ -1,7 +1,9 @@
 #pragma once
 
 #include <memory>
+#include <optional>
 #include <string>
+#include <json.hpp>
 
 namespace lyrebird {
 
@@ -46,6 +48,17 @@ public:
      * @return true if loading succeeded
      */
     virtual bool loadModel(const std::string& path) = 0;
+
+    /**
+     * Load model weights from a pre-parsed JSON object.
+     *
+     * Allows the caller to parse the JSON file once and build multiple
+     * channel instances without redundant disk reads.
+     *
+     * @param json Parsed JSON document (must contain "config" and "layers")
+     * @return true if loading succeeded
+     */
+    virtual bool loadModelFromJson(const nlohmann::json& json) = 0;
 
     /**
      * Check if a model is currently loaded.
@@ -152,6 +165,24 @@ inline int getNumLayersForSize(ModelSize size) {
         case ModelSize::Large:  return 3;
         default:                return 3;
     }
+}
+
+/**
+ * Detect the model size from architecture parameters.
+ *
+ * Maps (buffer_length, hidden_size, num_layers) to a ModelSize preset.
+ * Returns std::nullopt if the configuration does not match any preset.
+ *
+ * Presets:
+ *   Small:  buffer=128, hidden=32,  layers=2
+ *   Medium: buffer=256, hidden=64,  layers=2
+ *   Large:  buffer=512, hidden=128, layers=3
+ */
+inline std::optional<ModelSize> detectModelSize(int bufferLength, int hiddenSize, int numLayers) {
+    if (bufferLength == 128 && hiddenSize == 32  && numLayers == 2) return ModelSize::Small;
+    if (bufferLength == 256 && hiddenSize == 64  && numLayers == 2) return ModelSize::Medium;
+    if (bufferLength == 512 && hiddenSize == 128 && numLayers == 3) return ModelSize::Large;
+    return std::nullopt;
 }
 
 } // namespace lyrebird

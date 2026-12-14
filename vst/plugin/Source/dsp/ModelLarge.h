@@ -35,6 +35,7 @@ public:
     void reset() override;
     float processSample(float input) override;
     bool loadModel(const std::string& path) override;
+    bool loadModelFromJson(const nlohmann::json& json) override;
     bool isLoaded() const override { return modelLoaded_; }
     void warmup(int iterations = 100) override;
 
