@@ -125,6 +125,16 @@ void LyrebirdAudioProcessor::prepareToPlay(double sampleRate, int /*samplesPerBl
     if (neuralModelRight_) neuralModelRight_->warmup(100);
 
     setLatencySamples(neuralModel_ ? neuralModel_->getLatencySamples() : 0);
+
+    // Initialise gain smoothers at the new sample rate and snap them to the
+    // current parameter values so there is no ramp at the start of playback.
+    inputGainSmoothed_.reset(sampleRate, GAIN_RAMP_SECONDS);
+    inputGainSmoothed_.setCurrentAndTargetValue(
+        juce::Decibels::decibelsToGain(inputGainParam->get()));
+
+    outputGainSmoothed_.reset(sampleRate, GAIN_RAMP_SECONDS);
+    outputGainSmoothed_.setCurrentAndTargetValue(
+        juce::Decibels::decibelsToGain(outputGainParam->get()));
 }
 
 void LyrebirdAudioProcessor::releaseResources() {}
@@ -171,30 +181,119 @@ void LyrebirdAudioProcessor::processBlock(juce::AudioBuffer<float>& buffer,
                               * static_cast<float>(currentSampleRate_ / 44100.0));
     float dryWet = dryWetParam->get();
 
-    // Note: inputGain and outputGain are declared but have no audible effect
-    // yet; they will be wired into the signal path in the audio-path task (#33).
+    // Advance gain targets once per block (parameter reads outside the sample loop).
+    // LinearSmoothedValue produces a per-sample linear ramp over GAIN_RAMP_SECONDS.
+    inputGainSmoothed_.setTargetValue(
+        juce::Decibels::decibelsToGain(inputGainParam->get()));
+    outputGainSmoothed_.setTargetValue(
+        juce::Decibels::decibelsToGain(outputGainParam->get()));
+
+    // Block-wide peak accumulators for the meter taps.
+    float inBlockPeak  = 0.0f;
+    float outBlockPeak = 0.0f;
 
     for (int sample = 0; sample < buffer.getNumSamples(); ++sample) {
         bypassGain_ = (bypassGain_ < targetBypassGain)
                         ? std::min(bypassGain_ + fadeRate, targetBypassGain)
                         : std::max(bypassGain_ - fadeRate, targetBypassGain);
 
+        // Advance the gain smoothers one step (same values used for all channels).
+        float inGain  = inputGainSmoothed_.getNextValue();
+        float outGain = outputGainSmoothed_.getNextValue();
+
+        // Per-sample peak across channels.
+        float inSamplePeak  = 0.0f;
+        float outSamplePeak = 0.0f;
+
+        // Signal flow:
+        //   dry = x
+        //   wet = outputGain * model(inputGain * x)
+        //   y   = dry + bypassGain * mix * (wet - dry)
         if (totalNumInputChannels >= 1) {
-            float* ch    = buffer.getWritePointer(0);
-            float dry    = ch[sample];
-            float wet    = neuralModel_->processSample(dry);
-            float mixed  = dry * (1.0f - dryWet) + wet * dryWet;
-            ch[sample]   = dry * (1.0f - bypassGain_) + mixed * bypassGain_;
+            float* ch     = buffer.getWritePointer(0);
+            float  dry    = ch[sample];
+            float  modelIn = inGain * dry;
+            float  wet    = outGain * neuralModel_->processSample(modelIn);
+            float  y      = dry + bypassGain_ * dryWet * (wet - dry);
+            ch[sample]    = y;
+
+            inSamplePeak  = std::max(inSamplePeak,  std::abs(modelIn));
+            outSamplePeak = std::max(outSamplePeak, std::abs(y));
         }
 
         if (totalNumInputChannels >= 2) {
-            float* ch    = buffer.getWritePointer(1);
-            float dry    = ch[sample];
-            float wet    = neuralModelRight_->processSample(dry);
-            float mixed  = dry * (1.0f - dryWet) + wet * dryWet;
-            ch[sample]   = dry * (1.0f - bypassGain_) + mixed * bypassGain_;
+            float* ch     = buffer.getWritePointer(1);
+            float  dry    = ch[sample];
+            float  modelIn = inGain * dry;
+            float  wet    = outGain * neuralModelRight_->processSample(modelIn);
+            float  y      = dry + bypassGain_ * dryWet * (wet - dry);
+            ch[sample]    = y;
+
+            inSamplePeak  = std::max(inSamplePeak,  std::abs(modelIn));
+            outSamplePeak = std::max(outSamplePeak, std::abs(y));
         }
+
+        inBlockPeak  = std::max(inBlockPeak,  inSamplePeak);
+        outBlockPeak = std::max(outBlockPeak, outSamplePeak);
     }
+
+    // Publish meter peaks: store max(current atomic, blockPeak) so that a
+    // quiet block never erases the peak from an earlier loud block.
+    atomicStoreMax(inMeterPeak_,  inBlockPeak);
+    atomicStoreMax(outMeterPeak_, outBlockPeak);
+}
+
+// ---------------------------------------------------------------------------
+// Meter accessors and helpers
+// ---------------------------------------------------------------------------
+
+/**
+ * Lock-free atomic max: load the current value and CAS-loop until the atom
+ * holds max(current, newVal).  Called only from the audio thread; no allocation
+ * or locking.  std::atomic<float> is lock-free on all supported platforms.
+ */
+void LyrebirdAudioProcessor::atomicStoreMax(std::atomic<float>& atom,
+                                             float newVal) noexcept {
+    float current = atom.load(std::memory_order_relaxed);
+    while (current < newVal) {
+        // compare_exchange_weak updates `current` on failure, so the loop
+        // re-checks the condition against the freshly-read value.
+        if (atom.compare_exchange_weak(current, newVal,
+                                       std::memory_order_relaxed,
+                                       std::memory_order_relaxed))
+            break;
+    }
+}
+
+/**
+ * Returns the maximum |inputGain * x| seen since the last call and resets
+ * the accumulator to zero.  Call from the UI thread only (e.g. a 30 Hz timer).
+ */
+float LyrebirdAudioProcessor::readAndResetInMeterPeak() noexcept {
+    return inMeterPeak_.exchange(0.0f, std::memory_order_relaxed);
+}
+
+/**
+ * Returns the maximum |y| (final output) seen since the last call and resets
+ * the accumulator to zero.  Call from the UI thread only.
+ */
+float LyrebirdAudioProcessor::readAndResetOutMeterPeak() noexcept {
+    return outMeterPeak_.exchange(0.0f, std::memory_order_relaxed);
+}
+
+/**
+ * Inject models directly without going through file loading.
+ * Intended for unit tests only.  Sets them as staging models; the next
+ * processBlock call will swap them in.
+ */
+void LyrebirdAudioProcessor::setModelsForTesting(
+        std::unique_ptr<lyrebird::IModel> left,
+        std::unique_ptr<lyrebird::IModel> right) {
+    if (left)  left->reset();
+    if (right) right->reset();
+    stagingModel_      = std::move(left);
+    stagingModelRight_ = std::move(right);
+    modelSwapPending_.store(true, std::memory_order_release);
 }
 
 // ---------------------------------------------------------------------------
