@@ -140,9 +140,9 @@ void LyrebirdAudioProcessorEditor::updateModelInfo() {
             juce::String sizeName = juce::String(lyrebird::getModelSizeName(status.size));
             juce::String info = sizeName + ": " + modelFile.getFileNameWithoutExtension() + "\n";
             info += juce::String::formatted("Buffer: %d | Hidden: %d | Layers: %d",
-                audioProcessor.getModelBufferLength(),
-                audioProcessor.getModelHiddenSize(),
-                audioProcessor.getModelNumLayers());
+                lyrebird::getBufferLengthForSize(status.size),
+                lyrebird::getHiddenSizeForSize(status.size),
+                lyrebird::getNumLayersForSize(status.size));
             modelInfoLabel.setText(info, juce::dontSendNotification);
             modelInfoLabel.setColour(juce::Label::textColourId, juce::Colours::lightgreen);
             break;

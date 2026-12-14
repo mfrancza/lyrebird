@@ -342,8 +342,11 @@ bool LyrebirdAudioProcessor::loadModel(const juce::File& modelFile) {
         setModelStatus(status);
     } else {
         // A failed load leaves the previously loaded model running.
+        // Prefer the right-channel error (if it failed) since the left channel
+        // may have succeeded and cleared its own error.
         ModelStatus status = getModelStatus();
-        status.lastError = juce::String(newModel->getLastError());
+        const std::string err = newModelRight->getLastError();
+        status.lastError = juce::String(err.empty() ? newModel->getLastError() : err);
         setModelStatus(status);
     }
 
