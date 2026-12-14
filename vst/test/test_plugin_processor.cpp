@@ -21,7 +21,7 @@
 using Catch::Matchers::WithinAbs;
 
 // Path to the Large test fixture (buffer=512, hidden=128, layers=3)
-static const char* LARGE_MODEL_PATH = FIXTURES_DIR "/test_model.json";
+#define LARGE_MODEL_PATH FIXTURES_DIR "/test_model.json"
 
 // ---------------------------------------------------------------------------
 // Tests: parameter defaults
