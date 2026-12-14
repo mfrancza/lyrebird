@@ -34,6 +34,17 @@ target_sources(LyrebirdVST
         Source/dsp/ModelLarge.cpp
         Source/dsp/ModelLarge.h
         Source/utils/ModelLoader.h
+        # UI building blocks (issue #34)
+        Source/ui/Theme.h
+        Source/ui/MeterBallistics.h
+        Source/ui/LyrebirdLookAndFeel.h
+        Source/ui/LyrebirdLookAndFeel.cpp
+        Source/ui/Knob.h
+        Source/ui/Knob.cpp
+        Source/ui/PowerButton.h
+        Source/ui/PowerButton.cpp
+        Source/ui/LevelMeter.h
+        Source/ui/LevelMeter.cpp
 )
 
 target_compile_definitions(LyrebirdVST

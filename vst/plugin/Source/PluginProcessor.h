@@ -87,6 +87,18 @@ public:
     int getModelHiddenSize() const;
     int getModelNumLayers() const;
 
+    // Meter reads for the editor: atomic exchange to zero (call from UI thread only).
+    // Each returns the maximum |sample| seen since the last call.
+    // IN  = peak of inputGain * x (signal entering the model)
+    // OUT = peak of y             (final output handed to the host)
+    float readAndResetInMeterPeak()  noexcept;
+    float readAndResetOutMeterPeak() noexcept;
+
+    // For tests: inject models directly without going through file loading.
+    // Sets them as staging models; the next processBlock call swaps them in.
+    void setModelsForTesting(std::unique_ptr<lyrebird::IModel> left,
+                             std::unique_ptr<lyrebird::IModel> right);
+
     // Broadcaster that fires whenever ModelStatus changes.
     // Listeners (e.g. PluginEditor) should call addChangeListener on this.
     juce::ChangeBroadcaster modelStatusBroadcaster;
@@ -135,6 +147,22 @@ private:
 
     // Update status and broadcast the change. Call on the message thread.
     void setModelStatus(const ModelStatus& newStatus);
+
+    // Input/output gain smoothing – 20 ms ramp to prevent clicks on parameter changes.
+    // Values are in the linear domain; parameters are stored as dB.
+    // Initial value 1.0 = 0 dB (parameter default).
+    juce::LinearSmoothedValue<float> inputGainSmoothed_{1.0f};
+    juce::LinearSmoothedValue<float> outputGainSmoothed_{1.0f};
+    static constexpr float GAIN_RAMP_SECONDS = 0.02f;  // 20 ms
+
+    // Meter peak levels written by the audio thread, read by the UI thread.
+    // Each holds the maximum |sample| since the editor last called readAndReset*().
+    // Updated with a lock-free CAS max; never allocated or locked on the audio thread.
+    std::atomic<float> inMeterPeak_{0.0f};
+    std::atomic<float> outMeterPeak_{0.0f};
+
+    // Lock-free atomic max: store max(current, newVal) without allocation or locking.
+    static void atomicStoreMax(std::atomic<float>& atom, float newVal) noexcept;
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR(LyrebirdAudioProcessor)
 };
