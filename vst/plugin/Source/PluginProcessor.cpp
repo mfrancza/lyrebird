@@ -248,18 +248,21 @@ juce::String LyrebirdAudioProcessor::getLastModelError() const {
 }
 
 int LyrebirdAudioProcessor::getModelBufferLength() const {
-    if (neuralModel_) return neuralModel_->getBufferLength();
-    return 0;
+    const juce::ScopedLock sl(statusLock_);
+    if (modelStatus_.state != ModelStatus::State::Loaded) return 0;
+    return lyrebird::getBufferLengthForSize(modelStatus_.size);
 }
 
 int LyrebirdAudioProcessor::getModelHiddenSize() const {
-    if (neuralModel_) return neuralModel_->getHiddenSize();
-    return 0;
+    const juce::ScopedLock sl(statusLock_);
+    if (modelStatus_.state != ModelStatus::State::Loaded) return 0;
+    return lyrebird::getHiddenSizeForSize(modelStatus_.size);
 }
 
 int LyrebirdAudioProcessor::getModelNumLayers() const {
-    if (neuralModel_) return neuralModel_->getNumLayers();
-    return 0;
+    const juce::ScopedLock sl(statusLock_);
+    if (modelStatus_.state != ModelStatus::State::Loaded) return 0;
+    return lyrebird::getNumLayersForSize(modelStatus_.size);
 }
 
 // ---------------------------------------------------------------------------
