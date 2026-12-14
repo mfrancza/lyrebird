@@ -41,6 +41,7 @@ public:
     void        reset()                              override {}
     float       processSample(float input)           override { return input; }
     bool        loadModel(const std::string&)        override { return false; }
+    bool        loadModelFromJson(const nlohmann::json&) override { return true; }
     bool        isLoaded()   const                   override { return true; }
     void        warmup(int)                          override {}
     int         getBufferLength()  const             override { return 512; }
