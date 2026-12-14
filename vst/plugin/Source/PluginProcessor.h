@@ -72,6 +72,10 @@ public:
     int getModelHiddenSize() const;
     int getModelNumLayers() const;
 
+    // Editor scale — written by the editor when resized, persisted in state.
+    // Accessed only from the message thread.
+    float editorScale_ = 1.0f;
+
     // Parameter access via APVTS
     juce::AudioProcessorValueTreeState apvts_;
 

@@ -28,6 +28,10 @@ target_sources(lyrebird_ui_snapshot
         "${PLUGIN_SOURCE_DIR}/dsp/ModelMedium.cpp"
         "${PLUGIN_SOURCE_DIR}/dsp/ModelLarge.cpp"
         "${PLUGIN_SOURCE_DIR}/dsp/RingBuffer.cpp"
+        "${PLUGIN_SOURCE_DIR}/ui/LyrebirdLookAndFeel.cpp"
+        "${PLUGIN_SOURCE_DIR}/ui/Knob.cpp"
+        "${PLUGIN_SOURCE_DIR}/ui/PowerButton.cpp"
+        "${PLUGIN_SOURCE_DIR}/ui/LevelMeter.cpp"
 )
 
 target_include_directories(lyrebird_ui_snapshot

@@ -27,6 +27,7 @@ namespace lyrebird {
  * amplitude values.
  */
 class LevelMeter : public juce::Component,
+                   public juce::SettableTooltipClient,
                    private juce::Timer {
 public:
     enum class ScaleSide { Left, Right };

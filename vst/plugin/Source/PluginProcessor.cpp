@@ -394,7 +394,7 @@ void LyrebirdAudioProcessor::getStateInformation(juce::MemoryBlock& destData) {
     juce::XmlElement root("LyrebirdState");
     root.setAttribute("version", 1);
     root.setAttribute("modelPath", loadedModelPath_);
-    root.setAttribute("editorScale", 1.0);
+    root.setAttribute("editorScale", (double)editorScale_);
 
     if (auto paramsXml = apvts_.copyState().createXml())
         root.addChildElement(paramsXml.release());
@@ -425,7 +425,9 @@ void LyrebirdAudioProcessor::setStateInformation(const void* data, int sizeInByt
                     loadModel(f);
             }
 
-            // TODO(#36): restore editorScale when editor rebuild lands
+            // Restore editor scale (clamped to valid range).
+            const double savedScale = xmlState->getDoubleAttribute("editorScale", 1.0);
+            editorScale_ = (float)juce::jlimit(0.75, 2.0, savedScale);
         }
     }
 }

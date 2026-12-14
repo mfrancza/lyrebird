@@ -12,12 +12,12 @@
     --model  / -m  Path to a test model JSON file (needed for the
                    "model_loaded" state)
 
-  States captured at this task (issue #35):
-    no_model_loaded.png   Default state, nothing loaded
-    model_loaded.png      A model is loaded (requires --model)
-
-  Later tasks can extend the states list to cover: bypassed, load_error,
-  missing_model, drag_over, scale_0_75x, scale_2x.
+  States captured:
+    no_model_loaded.png     Default state, nothing loaded
+    model_loaded.png        A model is loaded (requires --model)
+    bypassed.png            Model loaded, bypass parameter set to true
+    scale_0_75x.png         Editor at 0.75× base size (390 × 270)
+    scale_2x.png            Editor at 2× base size (1040 × 720)
 */
 
 #include "PluginProcessor.h"
@@ -64,7 +64,7 @@ static bool writeSnapshot (juce::Component& component, const juce::File& outputF
  * loadModel() stores the loaded weights in a staging slot and sets an
  * atomic flag; the actual swap only happens inside processBlock().  Run
  * one silent block here so that isModelLoaded() returns true when the
- * editor is constructed and updateModelInfo() is called.
+ * editor is constructed.
  */
 static void triggerModelSwap (LyrebirdAudioProcessor& proc)
 {
@@ -109,7 +109,6 @@ public:
         int failed = 0;
 
         // ── State: no model loaded ────────────────────────────────────────────
-        // This is the default state immediately after the processor is created.
         {
             LyrebirdAudioProcessor proc;
             LyrebirdAudioProcessorEditor editor (proc);
@@ -119,8 +118,7 @@ public:
                 ++failed;
         }
 
-        // ── State: model loaded ───────────────────────────────────────────────
-        // Requires --model pointing to a compatible test-fixture JSON.
+        // ── States that require a model file ──────────────────────────────────
         if (modelFile != juce::File{})
         {
             if (! modelFile.existsAsFile())
@@ -131,43 +129,111 @@ public:
             }
             else
             {
-                LyrebirdAudioProcessor proc;
-
-                if (proc.loadModel (modelFile))
+                // ── State: model loaded ───────────────────────────────────────
                 {
-                    // Promote the staged model so the editor sees it as loaded.
-                    triggerModelSwap (proc);
+                    LyrebirdAudioProcessor proc;
 
-                    LyrebirdAudioProcessorEditor editor (proc);
+                    if (proc.loadModel (modelFile))
+                    {
+                        triggerModelSwap (proc);
 
-                    if (! writeSnapshot (editor,
-                                        outputDir.getChildFile ("model_loaded.png")))
+                        LyrebirdAudioProcessorEditor editor (proc);
+
+                        if (! writeSnapshot (editor,
+                                            outputDir.getChildFile ("model_loaded.png")))
+                            ++failed;
+                    }
+                    else
+                    {
+                        std::cerr << "Failed to load model: "
+                                  << modelFile.getFullPathName() << "\n";
                         ++failed;
+                    }
                 }
-                else
+
+                // ── State: bypassed ───────────────────────────────────────────
                 {
-                    std::cerr << "Failed to load model: "
-                              << modelFile.getFullPathName() << "\n";
-                    ++failed;
+                    LyrebirdAudioProcessor proc;
+
+                    if (proc.loadModel (modelFile))
+                    {
+                        triggerModelSwap (proc);
+
+                        // Set bypass parameter to true before constructing editor.
+                        if (auto* bypassParam = dynamic_cast<juce::AudioParameterBool*>(
+                                proc.apvts_.getParameter ("bypass")))
+                        {
+                            *bypassParam = true;
+                        }
+
+                        LyrebirdAudioProcessorEditor editor (proc);
+
+                        if (! writeSnapshot (editor,
+                                            outputDir.getChildFile ("bypassed.png")))
+                            ++failed;
+                    }
+                    else
+                    {
+                        std::cerr << "Failed to load model for bypassed state\n";
+                        ++failed;
+                    }
+                }
+
+                // ── State: scale 0.75× (390 × 270) ───────────────────────────
+                {
+                    LyrebirdAudioProcessor proc;
+
+                    if (proc.loadModel (modelFile))
+                    {
+                        triggerModelSwap (proc);
+
+                        // Set the saved scale so the editor constructs at 0.75×.
+                        proc.editorScale_ = 0.75f;
+
+                        LyrebirdAudioProcessorEditor editor (proc);
+
+                        if (! writeSnapshot (editor,
+                                            outputDir.getChildFile ("scale_0_75x.png")))
+                            ++failed;
+                    }
+                    else
+                    {
+                        std::cerr << "Failed to load model for scale_0_75x state\n";
+                        ++failed;
+                    }
+                }
+
+                // ── State: scale 2× (1040 × 720) ─────────────────────────────
+                {
+                    LyrebirdAudioProcessor proc;
+
+                    if (proc.loadModel (modelFile))
+                    {
+                        triggerModelSwap (proc);
+
+                        // Set the saved scale so the editor constructs at 2×.
+                        proc.editorScale_ = 2.0f;
+
+                        LyrebirdAudioProcessorEditor editor (proc);
+
+                        if (! writeSnapshot (editor,
+                                            outputDir.getChildFile ("scale_2x.png")))
+                            ++failed;
+                    }
+                    else
+                    {
+                        std::cerr << "Failed to load model for scale_2x state\n";
+                        ++failed;
+                    }
                 }
             }
         }
-
-        // ── Future states go here ─────────────────────────────────────────────
-        // Later tasks can add states below.  Each state should:
-        //   1. Create a LyrebirdAudioProcessor.
-        //   2. Drive it into the desired condition (bypass, error, missing, …).
-        //   3. Construct LyrebirdAudioProcessorEditor.
-        //   4. Call writeSnapshot() with an output filename that matches the
-        //      state name in the design doc.
-        //
-        // Planned states (issues #36 and #37):
-        //   bypassed        (proc.bypassParam = true before creating editor)
-        //   load_error      (after a failed loadModel, before retry)
-        //   missing_model   (setStateInformation with a path that no longer exists)
-        //   drag_over       (once the editor exposes a drag-overlay method)
-        //   scale_0_75x     (editor resized to 0.75× base dimensions)
-        //   scale_2x        (editor resized to 2× base dimensions)
+        else
+        {
+            // No model file provided — only the no_model_loaded state can be captured.
+            std::cout << "No --model provided; skipping model_loaded, bypassed, "
+                         "scale_0_75x, scale_2x states.\n";
+        }
 
         if (failed > 0)
             setApplicationReturnValue (1);
