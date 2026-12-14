@@ -183,7 +183,7 @@ jobs:
         run: |
           mkdir -p ui-snapshots
           xvfb-run -a \
-            build/tools/ui_snapshot/lyrebird_ui_snapshot \
+            build/tools/ui_snapshot/lyrebird_ui_snapshot_artefacts/Release/lyrebird_ui_snapshot \
             --output ui-snapshots \
             --model test/fixtures/test_model.json
 

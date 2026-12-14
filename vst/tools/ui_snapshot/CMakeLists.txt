@@ -7,12 +7,12 @@
 # Usage (from vst/):
 #   cmake -B build -DBUILD_SNAPSHOT_TOOL=ON -DJUCE_COPY_PLUGIN_AFTER_BUILD=OFF
 #   cmake --build build --target lyrebird_ui_snapshot -j$(nproc)
-#   xvfb-run -a build/tools/ui_snapshot/lyrebird_ui_snapshot \
+#   xvfb-run -a build/tools/ui_snapshot/lyrebird_ui_snapshot_artefacts/Release/lyrebird_ui_snapshot \
 #       --output ui-snapshots \
 #       --model test/fixtures/test_model.json
 
 juce_add_gui_app(lyrebird_ui_snapshot
-    PRODUCT_NAME "Lyrebird UI Snapshot"
+    PRODUCT_NAME "lyrebird_ui_snapshot"
 )
 
 set(PLUGIN_SOURCE_DIR "${CMAKE_CURRENT_SOURCE_DIR}/../../plugin/Source")
