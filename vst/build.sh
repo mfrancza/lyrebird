@@ -71,7 +71,7 @@ case "${1:-build}" in
             cmake --build build --config Release \
                 --target lyrebird_ui_snapshot -j\$(nproc) &&
             mkdir -p ui-snapshots &&
-            xvfb-run -a build/tools/ui_snapshot/lyrebird_ui_snapshot \
+            xvfb-run -a build/tools/ui_snapshot/lyrebird_ui_snapshot_artefacts/Release/lyrebird_ui_snapshot \
                 --output ui-snapshots \
                 --model test/fixtures/test_model.json
         "
