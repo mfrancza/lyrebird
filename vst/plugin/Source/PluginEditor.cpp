@@ -101,8 +101,17 @@ LyrebirdAudioProcessorEditor::LyrebirdAudioProcessorEditor(LyrebirdAudioProcesso
         fileChooser_->launchAsync(flags, [this](const juce::FileChooser& fc) {
             const auto file = fc.getResult();
             if (file.existsAsFile()) {
-                audioProcessor.loadModel(file);
-                updateModelBar();
+                if (audioProcessor.loadModel(file)) {
+                    updateModelBar();
+                } else {
+                    // Keep the status label visible with the error until the next
+                    // successful load.  Full error state (issue #37) is deferred.
+                    statusLabel_.setText(
+                        "Failed to load model: " + audioProcessor.getLastModelError(),
+                        juce::dontSendNotification);
+                    statusLabel_.setColour(juce::Label::textColourId,
+                                          lyrebird::Theme::error());
+                }
             }
         });
     };
@@ -174,6 +183,9 @@ LyrebirdAudioProcessorEditor::LyrebirdAudioProcessorEditor(LyrebirdAudioProcesso
     contentComponent_.addAndMakeVisible(versionLabel_);
 
     // ---- Corner resizer (child of editor, sits on top of everything) --------
+    // setResizable(true, false): tell JUCE's VST3 wrapper that the host may
+    // resize us (canResize() = true); false = we provide our own corner grip.
+    setResizable(true, false);
     addAndMakeVisible(cornerResizer_);
 
     // ---- APVTS attachments --------------------------------------------------
@@ -337,7 +349,8 @@ void LyrebirdAudioProcessorEditor::updateModelBar()
     } else {
         modelNameLabel_.setText("No model loaded", juce::dontSendNotification);
         modelNameLabel_.setColour(juce::Label::textColourId, lyrebird::Theme::textSecondary());
-        statusLabel_.setText("Drop a .json model file here or click Browse.",
+        // Drag-and-drop will be added in issue #37; show browse-only hint for now.
+        statusLabel_.setText("No model loaded \xe2\x80\x94 click Browse to select a .json file.",
                              juce::dontSendNotification);
         statusLabel_.setColour(juce::Label::textColourId, lyrebird::Theme::textSecondary());
     }

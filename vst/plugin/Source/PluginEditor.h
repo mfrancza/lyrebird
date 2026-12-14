@@ -1,6 +1,7 @@
 #pragma once
 
 #include "PluginProcessor.h"
+#include "ui/EditorConstants.h"
 #include "ui/Theme.h"
 #include "ui/LyrebirdLookAndFeel.h"
 #include "ui/Knob.h"
@@ -35,8 +36,8 @@ private:
     // ---- Base geometry ----
     static constexpr int   kBaseWidth  = 520;
     static constexpr int   kBaseHeight = 360;
-    static constexpr float kMinScale   = 0.75f;
-    static constexpr float kMaxScale   = 2.0f;
+    static constexpr float kMinScale   = lyrebird::kEditorScaleMin;
+    static constexpr float kMaxScale   = lyrebird::kEditorScaleMax;
 
     // ---- Processor reference ----
     LyrebirdAudioProcessor& audioProcessor;

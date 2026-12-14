@@ -1,4 +1,5 @@
 #include "PluginProcessor.h"
+#include "ui/EditorConstants.h"
 
 // createEditor() is defined in PluginEditor.cpp to decouple the editor from
 // the processor compilation unit.  Forward-declare the editor here so that
@@ -394,7 +395,7 @@ void LyrebirdAudioProcessor::getStateInformation(juce::MemoryBlock& destData) {
     juce::XmlElement root("LyrebirdState");
     root.setAttribute("version", 1);
     root.setAttribute("modelPath", loadedModelPath_);
-    root.setAttribute("editorScale", (double)editorScale_);
+    root.setAttribute("editorScale", static_cast<double>(editorScale_));
 
     if (auto paramsXml = apvts_.copyState().createXml())
         root.addChildElement(paramsXml.release());
@@ -425,9 +426,12 @@ void LyrebirdAudioProcessor::setStateInformation(const void* data, int sizeInByt
                     loadModel(f);
             }
 
-            // Restore editor scale (clamped to valid range).
+            // Restore editor scale (clamped to valid range, using shared limits).
             const double savedScale = xmlState->getDoubleAttribute("editorScale", 1.0);
-            editorScale_ = (float)juce::jlimit(0.75, 2.0, savedScale);
+            editorScale_ = static_cast<float>(juce::jlimit(
+                static_cast<double>(lyrebird::kEditorScaleMin),
+                static_cast<double>(lyrebird::kEditorScaleMax),
+                savedScale));
         }
     }
 }
