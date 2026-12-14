@@ -84,8 +84,9 @@ module "agent_vars" {
   }
   # Failing checks the fix-checks agent may respond to on its own PRs. These
   # are check-run names (the job names in pr-checks.yml), not workflow names.
-  # An empty list disables fix-checks.
-  fix_checks_allow = ["python-checks", "vst-checks", "pi-checks"]
+  # An empty list disables fix-checks. `vst-ui-snapshots` is the job added by
+  # the UI snapshot tool (issue #35).
+  fix_checks_allow = ["python-checks", "vst-checks", "pi-checks", "vst-ui-snapshots"]
 }
 
 module "branch_protection" {
