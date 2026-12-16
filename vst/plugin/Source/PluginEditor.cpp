@@ -102,23 +102,24 @@ LyrebirdAudioProcessorEditor::LyrebirdAudioProcessorEditor(LyrebirdAudioProcesso
             "Select Lyrebird Model", juce::File{}, "*.json");
         auto flags = juce::FileBrowserComponent::openMode
                    | juce::FileBrowserComponent::canSelectFiles;
+        auto* self = this;  // explicit name so MSVC resolves 'this' unambiguously in the inner lambda
         fileChooser_->launchAsync(flags,
-            [this, safeThis = juce::Component::SafePointer<LyrebirdAudioProcessorEditor>(this)]
+            [self, safeThis = juce::Component::SafePointer<LyrebirdAudioProcessorEditor>(self)]
             (const juce::FileChooser& fc)
         {
             if (safeThis == nullptr) return;
             const auto file = fc.getResult();
             if (file.existsAsFile()) {
-                if (audioProcessor.loadModel(file)) {
-                    updateModelBar();
+                if (self->audioProcessor.loadModel(file)) {
+                    self->updateModelBar();
                 } else {
                     // Keep the status label visible with the error until the next
                     // successful load.  Full error state (issue #37) is deferred.
-                    statusLabel_.setText(
-                        "Failed to load model: " + audioProcessor.getLastModelError(),
+                    self->statusLabel_.setText(
+                        "Failed to load model: " + self->audioProcessor.getLastModelError(),
                         juce::dontSendNotification);
-                    statusLabel_.setColour(juce::Label::textColourId,
-                                          lyrebird::Theme::error());
+                    self->statusLabel_.setColour(juce::Label::textColourId,
+                                                lyrebird::Theme::error());
                 }
             }
         });
