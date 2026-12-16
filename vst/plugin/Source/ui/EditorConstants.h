@@ -9,7 +9,7 @@ namespace lyrebird {
  * resized()) and PluginProcessor (which clamps them in setStateInformation).
  * Change only here if the allowed scale range needs updating.
  */
-static constexpr float kEditorScaleMin = 0.75f;
-static constexpr float kEditorScaleMax = 2.0f;
+constexpr float kEditorScaleMin = 0.75f;
+constexpr float kEditorScaleMax = 2.0f;
 
 } // namespace lyrebird
