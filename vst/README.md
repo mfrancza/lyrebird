@@ -1,14 +1,20 @@
 # Lyrebird VST3 Plugin
 
-A real-time VST3 audio plugin that runs trained Lyrebird neural FIR models for DAW integration.
+A real-time VST3 audio plugin and Standalone app that runs trained Lyrebird neural FIR models for DAW integration.
 
 ## Features
 
 - Real-time neural network inference using RTNeural (XSIMD backend)
-- Dry/wet mix control
-- Bypass functionality
-- Stereo support
+- Input gain, dry/wet mix, and output gain knobs (−24 to +24 dB; mix 0–100 %)
+- Bypass with click-free crossfade; the host's own bypass button is wired to the same parameter
+- Input and output level meters with peak hold and clip indicators
+- Model browser: Previous/Next navigation, model name drop-down, drag-and-drop loading, remembered browse folder
+- Automatic model size detection from the model file (Small / Medium / Large); no manual size selection required
+- Stereo support (each channel processed independently with the same model)
 - Automatic latency compensation
+- Resizable window (0.75× to 2×, locked aspect ratio); size saved with the session
+- All controls bound to host parameters — automation of Input, Mix, Output and Bypass is fully supported
+- Sessions saved with the previous release load correctly; Mix and Bypass are restored
 
 ## Requirements
 
@@ -138,18 +144,15 @@ python export_model.py ../../models/russian_fuzz_fir_model.pth russian_fuzz.json
 | `--num_layers` | Number of hidden layers |
 | `--num_channels` | Number of audio channels (default: 1) |
 
-## Model Configuration
+The exported JSON encodes the model architecture alongside the weights. The plugin reads the architecture from the file and selects the matching implementation automatically. The three supported size presets are:
 
-The plugin is compiled with a fixed model architecture for optimal performance:
+| Size | Buffer length | Hidden size | Layers | Latency @ 44.1 kHz |
+|------|--------------|-------------|--------|---------------------|
+| Small | 128 samples | 32 | 2 | ~2.9 ms |
+| Medium | 256 samples | 64 | 2 | ~5.8 ms |
+| Large | 512 samples | 128 | 3 | ~11.6 ms |
 
-| Parameter | Value |
-|-----------|-------|
-| Buffer Length | 512 samples |
-| Hidden Size | 128 |
-| Hidden Layers | 3 |
-| Latency | ~11.6ms @ 44.1kHz |
-
-To use models with different configurations, modify `ModelConfig` in `plugin/Source/dsp/NeuralFIRModel.h` and recompile.
+A file whose configuration does not match one of these three presets is rejected with an error that names the configuration found.
 
 ## Usage in DAW
 
@@ -158,18 +161,29 @@ To use models with different configurations, modify `ModelConfig` in `plugin/Sou
    - **macOS:** `/Library/Audio/Plug-Ins/VST3/`
    - **Linux:** `~/.vst3/`
 
-2. Load the plugin on an audio track in your DAW
+2. Load the plugin on an audio track in your DAW.
 
-3. Click "Load Model..." and select a `.json` model file
+3. Click **Browse** (or drag a `.json` model file onto the window) to load a model.  
+   The plugin detects the model size from the file — no manual size selection is needed.
 
-4. Adjust dry/wet mix as desired
+4. Adjust the **Input**, **Mix** and **Output** knobs. Double-click any knob to reset it to its default.
+
+5. Use the **‹** and **›** arrows or click the model name to navigate between models in the same folder. Browse always opens in the last folder a model was loaded from.
+
+6. The **power button** in the top-right corner toggles bypass; the host's own bypass button also drives it.
+
+If a session is restored and the model file has moved, the plugin enters a **Missing** state: the status line names the folder that was searched and a **Locate…** button opens the file chooser to recover it. The saved path is kept until a new model is loaded.
+
+## Standalone App
+
+The build also produces a Standalone application (`LyrebirdVST`). The UI and controls are identical to the VST3; audio device selection uses JUCE's built-in settings window (accessible from the app menu).
 
 ## Limitations
 
-- Sample rate: Models trained at 44.1kHz work best at that rate
-- Mono models: Stereo is processed as two independent mono channels
-- Fixed architecture: Model dimensions must match compile-time config
-- CPU only: No GPU acceleration (but SIMD optimized via XSIMD)
+- **Sample rate:** Models trained at 44.1 kHz work best at that rate
+- **Mono models:** Stereo is processed as two independent mono channels; a mono model processes each channel with identical weights
+- **CPU only:** No GPU acceleration (but SIMD-optimised via XSIMD)
+- **Background loading:** Models are loaded on the message thread; a large model (≈ 2 MB JSON) causes a brief pause
 
 ## Project Structure
 
@@ -189,17 +203,39 @@ vst/
 ├── plugin/
 │   ├── CMakeLists.txt
 │   └── Source/
-│       ├── PluginProcessor.cpp/h   # Audio processing
-│       ├── PluginEditor.cpp/h      # GUI
+│       ├── PluginProcessor.cpp/h   # Audio processing, APVTS, state, meters
+│       ├── PluginEditor.cpp/h      # Editor layout, attachments, drag-and-drop, resizing
 │       ├── dsp/
-│       │   ├── NeuralFIRModel.cpp/h  # RTNeural wrapper
-│       │   └── RingBuffer.cpp/h      # Sample buffer
+│       │   ├── ModelInterface.h      # IModel interface and size presets
+│       │   ├── ModelFactory.h/cpp    # Runtime model creation by size
+│       │   ├── NeuralFIRModel.h/cpp  # RTNeural wrapper (base class)
+│       │   ├── ModelSmall.h/cpp      # Small preset (128/32/2)
+│       │   ├── ModelMedium.h/cpp     # Medium preset (256/64/2)
+│       │   ├── ModelLarge.h/cpp      # Large preset (512/128/3)
+│       │   └── RingBuffer.h/cpp      # Sample buffer
+│       ├── ui/
+│       │   ├── Theme.h               # Colour tokens, metrics, fonts
+│       │   ├── LyrebirdLookAndFeel.h/cpp  # Custom JUCE LookAndFeel
+│       │   ├── Knob.h/cpp            # Rotary slider with label and value text
+│       │   ├── PowerButton.h/cpp     # Bypass toggle with ON/BYPASSED label
+│       │   ├── LevelMeter.h/cpp      # Peak meter with hold and clip indicator
+│       │   ├── MeterBallistics.h     # Attack/release/hold maths (no JUCE dependency)
+│       │   └── ModelBar.h/cpp        # Prev/name/next/browse, status line
 │       └── utils/
 │           └── ModelLoader.h         # JSON utilities
+├── tools/
+│   └── ui_snapshot/
+│       ├── CMakeLists.txt
+│       └── main.cpp          # Renders editor states to PNG without a host
 └── test/
     ├── CMakeLists.txt
     ├── test_ring_buffer.cpp
-    └── test_neural_model.cpp
+    ├── test_neural_model.cpp
+    ├── test_meter_ballistics.cpp  # MeterBallistics unit tests
+    ├── test_plugin_processor.cpp  # State round-trip, gain, missing-model tests
+    ├── generate_test_model.py     # Generates test model fixtures
+    └── fixtures/
+        └── test_model.json
 ```
 
 ## Performance
