@@ -139,7 +139,7 @@ LyrebirdAudioProcessorEditor::LyrebirdAudioProcessorEditor(LyrebirdAudioProcesso
     inputKnob_.getSlider().setRange(-24.0, 24.0, 0.1);
     inputKnob_.getSlider().setTextValueSuffix(" dB");
     inputKnob_.setDefaultValue(0.0);
-    inputKnob_.getSlider().setTooltip("Input Gain (\xe2\x88\x9224 to +24 dB)");
+    inputKnob_.getSlider().setTooltip("Input Gain (\xe2\x88\x92" "24 to +24 dB)");
     contentComponent_.addAndMakeVisible(inputKnob_);
 
     // ---- Mix knob -----------------------------------------------------------
@@ -151,14 +151,14 @@ LyrebirdAudioProcessorEditor::LyrebirdAudioProcessorEditor(LyrebirdAudioProcesso
         return t.removeCharacters("%").trim().getDoubleValue() / 100.0;
     };
     mixKnob_.setDefaultValue(1.0);
-    mixKnob_.getSlider().setTooltip("Mix (dry/wet blend, 0\xe2\x80\x93100%)");
+    mixKnob_.getSlider().setTooltip("Mix (dry/wet blend, 0\xe2\x80\x93" "100%)");
     contentComponent_.addAndMakeVisible(mixKnob_);
 
     // ---- Output knob --------------------------------------------------------
     outputKnob_.getSlider().setRange(-24.0, 24.0, 0.1);
     outputKnob_.getSlider().setTextValueSuffix(" dB");
     outputKnob_.setDefaultValue(0.0);
-    outputKnob_.getSlider().setTooltip("Output Gain (\xe2\x88\x9224 to +24 dB, applied to wet signal)");
+    outputKnob_.getSlider().setTooltip("Output Gain (\xe2\x88\x92" "24 to +24 dB, applied to wet signal)");
     contentComponent_.addAndMakeVisible(outputKnob_);
 
     // ---- OUT meter ----------------------------------------------------------
