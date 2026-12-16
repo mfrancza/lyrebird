@@ -2,7 +2,9 @@ name: agent-fix-checks
 
 on:
   workflow_run:
-    workflows: ["PR Checks"] # must match pr-checks.yml's `name:` exactly
+    # Must match each workflow's `name:` exactly: pr-checks.yml, and
+    # build-vst.yml for the build-windows check.
+    workflows: ["PR Checks", "Build VST Plugin"]
     types: [completed]
   check_run:
     types: [completed]
