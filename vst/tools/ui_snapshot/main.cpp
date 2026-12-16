@@ -9,15 +9,17 @@
 
   Flags:
     --output / -o  Directory to write PNGs into   (default: ./ui-snapshots)
-    --model  / -m  Path to a test model JSON file (needed for the
-                   "model_loaded" state)
+    --model  / -m  Path to a test model JSON file (needed for most states)
 
   States captured:
     no_model_loaded.png     Default state, nothing loaded
     model_loaded.png        A model is loaded (requires --model)
     bypassed.png            Model loaded, bypass parameter set to true
-    scale_0_75x.png         Editor at 0.75× base size (390 × 270)
-    scale_2x.png            Editor at 2× base size (1040 × 720)
+    load_error.png          Model loaded, then a bad file load attempted
+    missing.png             Session restored with a model path that no longer exists
+    drag_over.png           A .json file is being dragged over the window
+    scale_0_75x.png         Editor at 0.75x base size (390 x 270)
+    scale_2x.png            Editor at 2x base size (1040 x 720)
 */
 
 #include "PluginProcessor.h"
@@ -76,6 +78,24 @@ static void triggerModelSwap (LyrebirdAudioProcessor& proc)
     proc.processBlock (buf, midi);
 }
 
+/**
+ * Build a minimal LyrebirdState XML block and feed it to setStateInformation.
+ * Used to inject a model path (possibly non-existent) so we can reach the
+ * Missing state without calling loadModel() with a real file.
+ */
+static void injectStateWithPath (LyrebirdAudioProcessor& proc,
+                                 const juce::String& modelPath)
+{
+    juce::XmlElement root ("LyrebirdState");
+    root.setAttribute ("version", 1);
+    root.setAttribute ("modelPath", modelPath);
+    root.setAttribute ("editorScale", 1.0);
+
+    juce::MemoryBlock block;
+    juce::AudioProcessor::copyXmlToBinary (root, block);
+    proc.setStateInformation (block.getData(), (int) block.getSize());
+}
+
 //==============================================================================
 class SnapshotApp : public juce::JUCEApplication
 {
@@ -86,7 +106,7 @@ public:
 
     void initialise (const juce::String& /*commandLine*/) override
     {
-        // ── Parse command-line arguments ──────────────────────────────────────
+        // ---- Parse command-line arguments ------------------------------------
         auto args = getCommandLineParameterArray();
 
         juce::File outputDir;
@@ -108,7 +128,7 @@ public:
 
         int failed = 0;
 
-        // ── State: no model loaded ────────────────────────────────────────────
+        // ---- State: no model loaded ------------------------------------------
         {
             LyrebirdAudioProcessor proc;
             LyrebirdAudioProcessorEditor editor (proc);
@@ -118,7 +138,21 @@ public:
                 ++failed;
         }
 
-        // ── States that require a model file ──────────────────────────────────
+        // ---- State: missing model --------------------------------------------
+        // Inject a state with a path that doesn't exist; setStateInformation
+        // detects the missing file and enters the Missing state.
+        {
+            LyrebirdAudioProcessor proc;
+            injectStateWithPath (proc, "/nonexistent/models/my_effect.json");
+
+            LyrebirdAudioProcessorEditor editor (proc);
+
+            if (! writeSnapshot (editor,
+                                 outputDir.getChildFile ("missing.png")))
+                ++failed;
+        }
+
+        // ---- States that require a model file --------------------------------
         if (modelFile != juce::File{})
         {
             if (! modelFile.existsAsFile())
@@ -129,7 +163,7 @@ public:
             }
             else
             {
-                // ── State: model loaded ───────────────────────────────────────
+                // ---- State: model loaded -------------------------------------
                 {
                     LyrebirdAudioProcessor proc;
 
@@ -151,7 +185,7 @@ public:
                     }
                 }
 
-                // ── State: bypassed ───────────────────────────────────────────
+                // ---- State: bypassed -----------------------------------------
                 {
                     LyrebirdAudioProcessor proc;
 
@@ -179,7 +213,10 @@ public:
                     }
                 }
 
-                // ── State: scale 0.75× (390 × 270) ───────────────────────────
+                // ---- State: load error ---------------------------------------
+                // Load the real model first so the name bar shows something
+                // meaningful, then attempt to load a non-existent file so the
+                // error overlay appears over the loaded state.
                 {
                     LyrebirdAudioProcessor proc;
 
@@ -187,7 +224,54 @@ public:
                     {
                         triggerModelSwap (proc);
 
-                        // Set the saved scale so the editor constructs at 0.75×.
+                        // Attempt a load that will fail — this sets lastError in
+                        // ModelStatus.  The previously loaded model keeps running.
+                        proc.loadModel (juce::File ("/nonexistent/bad_model.json"));
+
+                        LyrebirdAudioProcessorEditor editor (proc);
+
+                        if (! writeSnapshot (editor,
+                                            outputDir.getChildFile ("load_error.png")))
+                            ++failed;
+                    }
+                    else
+                    {
+                        std::cerr << "Failed to load model for load_error state\n";
+                        ++failed;
+                    }
+                }
+
+                // ---- State: drag-over ----------------------------------------
+                {
+                    LyrebirdAudioProcessor proc;
+
+                    if (proc.loadModel (modelFile))
+                    {
+                        triggerModelSwap (proc);
+
+                        LyrebirdAudioProcessorEditor editor (proc);
+                        editor.simulateDragOver (true, "my_new_effect.json");
+
+                        if (! writeSnapshot (editor,
+                                            outputDir.getChildFile ("drag_over.png")))
+                            ++failed;
+                    }
+                    else
+                    {
+                        std::cerr << "Failed to load model for drag_over state\n";
+                        ++failed;
+                    }
+                }
+
+                // ---- State: scale 0.75x (390 x 270) -------------------------
+                {
+                    LyrebirdAudioProcessor proc;
+
+                    if (proc.loadModel (modelFile))
+                    {
+                        triggerModelSwap (proc);
+
+                        // Set the saved scale so the editor constructs at 0.75x.
                         proc.editorScale_ = 0.75f;
 
                         LyrebirdAudioProcessorEditor editor (proc);
@@ -203,7 +287,7 @@ public:
                     }
                 }
 
-                // ── State: scale 2× (1040 × 720) ─────────────────────────────
+                // ---- State: scale 2x (1040 x 720) ---------------------------
                 {
                     LyrebirdAudioProcessor proc;
 
@@ -211,7 +295,7 @@ public:
                     {
                         triggerModelSwap (proc);
 
-                        // Set the saved scale so the editor constructs at 2×.
+                        // Set the saved scale so the editor constructs at 2x.
                         proc.editorScale_ = 2.0f;
 
                         LyrebirdAudioProcessorEditor editor (proc);
@@ -230,9 +314,9 @@ public:
         }
         else
         {
-            // No model file provided — only the no_model_loaded state can be captured.
+            // No model file provided: only no_model_loaded and missing can be captured.
             std::cout << "No --model provided; skipping model_loaded, bypassed, "
-                         "scale_0_75x, scale_2x states.\n";
+                         "load_error, drag_over, scale_0_75x, scale_2x states.\n";
         }
 
         if (failed > 0)

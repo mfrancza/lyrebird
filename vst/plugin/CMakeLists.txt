@@ -45,6 +45,9 @@ target_sources(LyrebirdVST
         Source/ui/PowerButton.cpp
         Source/ui/LevelMeter.h
         Source/ui/LevelMeter.cpp
+        # Model bar (issue #37)
+        Source/ui/ModelBar.h
+        Source/ui/ModelBar.cpp
 )
 
 target_compile_definitions(LyrebirdVST
