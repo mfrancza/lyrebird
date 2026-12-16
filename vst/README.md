@@ -182,7 +182,7 @@ The build also produces a Standalone application (`LyrebirdVST`). The UI and con
 
 - **Sample rate:** Models trained at 44.1 kHz work best at that rate
 - **Mono models:** Stereo is processed as two independent mono channels; a mono model processes each channel with identical weights
-- **CPU only:** No GPU acceleration (but SIMD-optimised via XSIMD)
+- **CPU only:** No GPU acceleration (but SIMD-optimized via XSIMD)
 - **Background loading:** Models are loaded on the message thread; a large model (≈ 2 MB JSON) causes a brief pause
 
 ## Project Structure
