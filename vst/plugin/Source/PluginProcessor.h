@@ -100,8 +100,13 @@ public:
                              std::unique_ptr<lyrebird::IModel> right);
 
     // Broadcaster that fires whenever ModelStatus changes.
-    // Listeners (e.g. PluginEditor) should call addChangeListener on this.
+    // The editor polls model state via its 30 Hz timer; this broadcaster is
+    // available for future consumers that prefer push-based notification.
     juce::ChangeBroadcaster modelStatusBroadcaster;
+
+    // Editor scale — written by the editor when resized, persisted in state.
+    // Accessed only from the message thread.
+    float editorScale_ = 1.0f;
 
     // Parameter access via APVTS
     juce::AudioProcessorValueTreeState apvts_;
