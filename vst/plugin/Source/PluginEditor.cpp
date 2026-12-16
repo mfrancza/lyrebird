@@ -13,6 +13,10 @@ juce::AudioProcessorEditor* LyrebirdAudioProcessor::createEditor() {
 // ---------------------------------------------------------------------------
 
 namespace {
+    // Base canvas dimensions — keep in sync with LyrebirdAudioProcessorEditor::kBaseWidth/kBaseHeight.
+    constexpr int kBaseW = 520;
+    constexpr int kBaseH = 360;
+
     constexpr int kHeaderH    = 44;
     constexpr int kModelBarH  = 36;
     constexpr int kStatusH    = 24;
@@ -21,7 +25,7 @@ namespace {
     constexpr int kStatusY    = kModelBarY + kModelBarH;
     constexpr int kPanelY     = kStatusY + kStatusH + kSepH;
     constexpr int kFooterH    = 40;
-    constexpr int kPanelH     = 360 - kPanelY - kFooterH;
+    constexpr int kPanelH     = kBaseH - kPanelY - kFooterH;
     constexpr int kPadH       = 16;    // horizontal edge padding
     constexpr int kBtnW       = 128;   // power button width
     constexpr int kBtnH       = 28;    // power button height
@@ -33,7 +37,7 @@ namespace {
     constexpr int kInputW     = 84;
     constexpr int kMixW       = 100;
     constexpr int kOutputW    = 84;
-    constexpr int kCtrlW      = 520 - 2 * kPanelPadH;   // 472
+    constexpr int kCtrlW      = kBaseW - 2 * kPanelPadH;   // 472
     constexpr int kGap        = (kCtrlW - kMeterW * 2 - kInputW - kMixW - kOutputW) / 4;  // 29
     constexpr int kLabelH     = 14;
     constexpr int kCtrlY      = kPanelY + kPanelPadV;
@@ -44,7 +48,7 @@ namespace {
     constexpr int kMixKnobX   = kInputKnobX + kInputW   + kGap;
     constexpr int kOutputKnobX= kMixKnobX   + kMixW     + kGap;
     constexpr int kOutMeterX  = kOutputKnobX + kOutputW + kGap;
-    constexpr int kFooterY    = 360 - kFooterH;
+    constexpr int kFooterY    = kBaseH - kFooterH;
 } // anonymous namespace
 
 // ---------------------------------------------------------------------------
@@ -98,7 +102,11 @@ LyrebirdAudioProcessorEditor::LyrebirdAudioProcessorEditor(LyrebirdAudioProcesso
             "Select Lyrebird Model", juce::File{}, "*.json");
         auto flags = juce::FileBrowserComponent::openMode
                    | juce::FileBrowserComponent::canSelectFiles;
-        fileChooser_->launchAsync(flags, [this](const juce::FileChooser& fc) {
+        fileChooser_->launchAsync(flags,
+            [this, safeThis = juce::Component::SafePointer<LyrebirdAudioProcessorEditor>(this)]
+            (const juce::FileChooser& fc)
+        {
+            if (safeThis == nullptr) return;
             const auto file = fc.getResult();
             if (file.existsAsFile()) {
                 if (audioProcessor.loadModel(file)) {
