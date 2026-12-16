@@ -182,6 +182,12 @@ void ModelBar::applyState()
 {
     const auto status = processor_.getModelStatus();
 
+    // Hoist the directory listing so it is issued at most once per applyState()
+    // call rather than up to twice when the state is Loaded.
+    const auto models = (status.state == ModelStatus::State::Loaded)
+                            ? listModelsInCurrentFolder()
+                            : juce::Array<juce::File>{};
+
     // ---- Name button ----
     if (status.state == ModelStatus::State::Loaded) {
         nameButton_.setButtonText(
@@ -200,11 +206,8 @@ void ModelBar::applyState()
     }
 
     // ---- Prev / Next — enabled only when Loaded and multiple files in folder ----
-    bool canNavigate = false;
-    if (status.state == ModelStatus::State::Loaded) {
-        const auto models = listModelsInCurrentFolder();
-        canNavigate = models.size() > 1;
-    }
+    const bool canNavigate = (status.state == ModelStatus::State::Loaded)
+                                 && models.size() > 1;
     prevButton_.setEnabled(canNavigate);
     nextButton_.setEnabled(canNavigate);
 
@@ -222,8 +225,7 @@ void ModelBar::applyState()
     switch (status.state) {
         case ModelStatus::State::Loaded: {
             // "Buffer: 512  •  Hidden: 128  •  Layers: 3  •  2 of 5"
-            const auto models = listModelsInCurrentFolder();
-            const int idx     = indexOfCurrentModel(models);
+            const int idx = indexOfCurrentModel(models);
             juce::String posInfo;
             if (idx >= 0 && models.size() > 1)
                 posInfo = "  \xe2\x80\xa2  "
@@ -274,11 +276,11 @@ void ModelBar::loadFile(const juce::File& file)
     // Remember the folder before the load attempt (useful even on failure).
     saveLastFolder(file.getParentDirectory());
 
-    // loadModel() broadcasts a status change on success or failure via
-    // modelStatusBroadcaster; our ChangeListener calls refresh() automatically.
-    // Call refresh() now too so the status updates immediately on failure (the
-    // broadcaster fires synchronously on the message thread, so this is harmless
-    // double-refresh on success).
+    // loadModel() broadcasts a status change via modelStatusBroadcaster;
+    // our ChangeListener will call refresh() automatically.  Call refresh()
+    // now too so the UI updates immediately without waiting for the next
+    // message-loop iteration; the ChangeListener will fire again
+    // asynchronously, causing a harmless second refresh on success.
     processor_.loadModel(file);
     refresh();
 }
