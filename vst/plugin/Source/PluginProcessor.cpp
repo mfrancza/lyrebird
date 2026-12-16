@@ -1,4 +1,7 @@
 #include "PluginProcessor.h"
+#include "utils/ModelLoader.h"
+#include <fstream>
+#include <json.hpp>
 
 // createEditor() is defined in PluginEditor.cpp to decouple the editor from
 // the processor compilation unit.  Forward-declare the editor here so that
@@ -65,9 +68,7 @@ LyrebirdAudioProcessor::LyrebirdAudioProcessor()
                          .withOutput("Output", juce::AudioChannelSet::stereo(), true)),
       // apvts_ must come first so parameters are registered before models load.
       // Member init order follows the declaration order in the header.
-      apvts_(*this, nullptr, "Parameters", createParameterLayout()),
-      neuralModel_(lyrebird::ModelFactory::create(lyrebird::ModelSize::Large)),
-      neuralModelRight_(lyrebird::ModelFactory::create(lyrebird::ModelSize::Large)) {
+      apvts_(*this, nullptr, "Parameters", createParameterLayout()) {
 
     // Cache typed pointers into the APVTS-owned parameters for audio-thread use
     dryWetParam    = dynamic_cast<juce::AudioParameterFloat*>(apvts_.getParameter("dryWet"));
@@ -79,6 +80,9 @@ LyrebirdAudioProcessor::LyrebirdAudioProcessor()
     jassert(bypassParam != nullptr);
     jassert(inputGainParam != nullptr);
     jassert(outputGainParam != nullptr);
+
+    // Start in the Empty state; models are created on first loadModel() call.
+    modelStatus_.state = ModelStatus::State::Empty;
 }
 
 LyrebirdAudioProcessor::~LyrebirdAudioProcessor() = default;
@@ -164,13 +168,27 @@ void LyrebirdAudioProcessor::processBlock(juce::AudioBuffer<float>& buffer,
     for (auto i = totalNumInputChannels; i < totalNumOutputChannels; ++i)
         buffer.clear(i, 0, buffer.getNumSamples());
 
+    // Try to swap in a pending model.  The audio thread only try-locks the
+    // staging lock; if the message thread is currently writing new staging
+    // models, we skip the swap for this block and try again next block.
     if (modelSwapPending_.load(std::memory_order_acquire)) {
-        std::swap(neuralModel_,      stagingModel_);
-        std::swap(neuralModelRight_, stagingModelRight_);
-        modelSwapPending_.store(false, std::memory_order_release);
-        bypassGain_ = 0.0f;
+        if (stagingLock_.tryEnter()) {
+            std::swap(neuralModel_,      stagingModel_);
+            std::swap(neuralModelRight_, stagingModelRight_);
+            modelSwapPending_.store(false, std::memory_order_release);
+            stagingLock_.exit();
+
+            bypassGain_ = 0.0f;
+
+            // Report the new latency immediately after the model changes.
+            setLatencySamples(neuralModel_ && neuralModel_->isLoaded()
+                                  ? neuralModel_->getLatencySamples()
+                                  : 0);
+        }
+        // else: contended – skip the swap for this block
     }
 
+    // If no model is loaded (Empty or Missing state) pass audio through.
     if (!neuralModel_      || !neuralModel_->isLoaded() ||
         !neuralModelRight_ || !neuralModelRight_->isLoaded())
         return;
@@ -297,75 +315,144 @@ void LyrebirdAudioProcessor::setModelsForTesting(
 }
 
 // ---------------------------------------------------------------------------
+// Model status helpers
+// ---------------------------------------------------------------------------
+
+void LyrebirdAudioProcessor::setModelStatus(const ModelStatus& newStatus) {
+    {
+        const juce::ScopedLock sl(statusLock_);
+        modelStatus_ = newStatus;
+    }
+    modelStatusBroadcaster.sendChangeMessage();
+}
+
+ModelStatus LyrebirdAudioProcessor::getModelStatus() const {
+    const juce::ScopedLock sl(statusLock_);
+    return modelStatus_;
+}
+
+bool LyrebirdAudioProcessor::isModelLoaded() const {
+    const juce::ScopedLock sl(statusLock_);
+    return modelStatus_.state == ModelStatus::State::Loaded;
+}
+
+juce::String LyrebirdAudioProcessor::getLoadedModelPath() const {
+    const juce::ScopedLock sl(statusLock_);
+    return modelStatus_.file;
+}
+
+juce::String LyrebirdAudioProcessor::getLastModelError() const {
+    const juce::ScopedLock sl(statusLock_);
+    return modelStatus_.lastError;
+}
+
+int LyrebirdAudioProcessor::getModelBufferLength() const {
+    const juce::ScopedLock sl(statusLock_);
+    if (modelStatus_.state != ModelStatus::State::Loaded) return 0;
+    return lyrebird::getBufferLengthForSize(modelStatus_.size);
+}
+
+int LyrebirdAudioProcessor::getModelHiddenSize() const {
+    const juce::ScopedLock sl(statusLock_);
+    if (modelStatus_.state != ModelStatus::State::Loaded) return 0;
+    return lyrebird::getHiddenSizeForSize(modelStatus_.size);
+}
+
+int LyrebirdAudioProcessor::getModelNumLayers() const {
+    const juce::ScopedLock sl(statusLock_);
+    if (modelStatus_.state != ModelStatus::State::Loaded) return 0;
+    return lyrebird::getNumLayersForSize(modelStatus_.size);
+}
+
+// ---------------------------------------------------------------------------
 // Model loading
 // ---------------------------------------------------------------------------
 
 bool LyrebirdAudioProcessor::loadModel(const juce::File& modelFile) {
-    std::string path = modelFile.getFullPathName().toStdString();
+    const std::string path = modelFile.getFullPathName().toStdString();
 
-    auto newModel      = lyrebird::ModelFactory::create(currentModelSize_);
-    auto newModelRight = lyrebird::ModelFactory::create(currentModelSize_);
+    // --- Parse JSON once ---
+    nlohmann::json modelJson;
+    try {
+        std::ifstream jsonFile(path);
+        if (!jsonFile.is_open()) {
+            ModelStatus status = getModelStatus();
+            status.lastError = "Failed to open model file: " + modelFile.getFullPathName();
+            setModelStatus(status);
+            return false;
+        }
+        jsonFile >> modelJson;
+    } catch (const std::exception& e) {
+        ModelStatus status = getModelStatus();
+        status.lastError = juce::String("Failed to parse model file: ") + e.what();
+        setModelStatus(status);
+        return false;
+    }
 
-    bool success = newModel->loadModel(path);
+    // --- Detect size from config ---
+    if (!modelJson.contains("config")) {
+        ModelStatus status = getModelStatus();
+        status.lastError = "Model file is missing the \"config\" block: "
+                           + modelFile.getFullPathName();
+        setModelStatus(status);
+        return false;
+    }
+
+    auto& config = modelJson["config"];
+    int bufferLength = config.value("buffer_length", 0);
+    int hiddenSize   = config.value("hidden_size",   0);
+    int numLayers    = config.value("num_layers",    0);
+
+    auto detectedSize = lyrebird::detectModelSize(bufferLength, hiddenSize, numLayers);
+    if (!detectedSize.has_value()) {
+        ModelStatus status = getModelStatus();
+        status.lastError = juce::String::formatted(
+            "Unsupported model configuration: buffer_length=%d, hidden_size=%d, num_layers=%d. "
+            "Supported presets: Small (128/32/2), Medium (256/64/2), Large (512/128/3).",
+            bufferLength, hiddenSize, numLayers);
+        setModelStatus(status);
+        return false;
+    }
+
+    lyrebird::ModelSize size = *detectedSize;
+
+    // --- Build both channels from the already-parsed JSON ---
+    auto newModel      = lyrebird::ModelFactory::create(size);
+    auto newModelRight = lyrebird::ModelFactory::create(size);
+
+    bool success = newModel->loadModelFromJson(modelJson);
     if (success)
-        success = newModelRight->loadModel(path);
+        success = newModelRight->loadModelFromJson(modelJson);
 
     if (success) {
         newModel->reset();
         newModelRight->reset();
 
-        stagingModel_      = std::move(newModel);
-        stagingModelRight_ = std::move(newModelRight);
+        // Write staging slots under the lock so the audio thread cannot
+        // read half-written pointers on rapid successive loads.
+        {
+            const juce::ScopedLock sl(stagingLock_);
+            stagingModel_      = std::move(newModel);
+            stagingModelRight_ = std::move(newModelRight);
+            modelSwapPending_.store(true, std::memory_order_release);
+        }
 
-        loadedModelPath_ = modelFile.getFullPathName();
-        modelSwapPending_.store(true, std::memory_order_release);
-
-        const juce::ScopedLock sl(errorLock_);
-        lastModelError_.clear();
-        lastErrorPending_.store(false, std::memory_order_release);
+        ModelStatus status;
+        status.state = ModelStatus::State::Loaded;
+        status.file  = modelFile.getFullPathName();
+        status.size  = size;
+        setModelStatus(status);
     } else {
-        const juce::ScopedLock sl(errorLock_);
-        lastModelError_ = juce::String(newModel->getLastError());
-        lastErrorPending_.store(true, std::memory_order_release);
+        // A failed load leaves the previously loaded model running.
+        // Prefer the right-channel error (if it failed) since the left channel
+        // may have succeeded and cleared its own error.
+        ModelStatus status = getModelStatus();
+        const std::string err = newModelRight->getLastError();
+        status.lastError = juce::String(err.empty() ? newModel->getLastError() : err);
+        setModelStatus(status);
     }
 
     return success;
-}
-
-juce::String LyrebirdAudioProcessor::getLastModelError() const {
-    const juce::ScopedLock sl(errorLock_);
-    return lastModelError_;
-}
-
-void LyrebirdAudioProcessor::setModelSize(lyrebird::ModelSize size) {
-    if (size == currentModelSize_)
-        return;
-
-    auto newModel      = lyrebird::ModelFactory::create(size);
-    auto newModelRight = lyrebird::ModelFactory::create(size);
-
-    stagingModel_      = std::move(newModel);
-    stagingModelRight_ = std::move(newModelRight);
-
-    currentModelSize_ = size;
-    modelSwapPending_.store(true, std::memory_order_release);
-    loadedModelPath_.clear();
-
-    const juce::ScopedLock sl(errorLock_);
-    lastModelError_.clear();
-    lastErrorPending_.store(false, std::memory_order_release);
-}
-
-int LyrebirdAudioProcessor::getModelBufferLength() const {
-    return lyrebird::getBufferLengthForSize(currentModelSize_);
-}
-
-int LyrebirdAudioProcessor::getModelHiddenSize() const {
-    return lyrebird::getHiddenSizeForSize(currentModelSize_);
-}
-
-int LyrebirdAudioProcessor::getModelNumLayers() const {
-    return lyrebird::getNumLayersForSize(currentModelSize_);
 }
 
 // ---------------------------------------------------------------------------
@@ -383,7 +470,7 @@ bool LyrebirdAudioProcessor::hasEditor() const { return true; }
 /**
  * Serialise state as versioned XML containing:
  *   - version attribute (int)
- *   - modelPath attribute (string)
+ *   - modelPath attribute (string) – set for both Loaded and Missing states
  *   - editorScale attribute (float, default 1.0 until the editor rebuild)
  *   - <Parameters> child with the APVTS ValueTree
  *
@@ -393,7 +480,9 @@ bool LyrebirdAudioProcessor::hasEditor() const { return true; }
 void LyrebirdAudioProcessor::getStateInformation(juce::MemoryBlock& destData) {
     juce::XmlElement root("LyrebirdState");
     root.setAttribute("version", 1);
-    root.setAttribute("modelPath", loadedModelPath_);
+    // Save the path regardless of Loaded/Missing state so the session remembers
+    // the model location.
+    root.setAttribute("modelPath", getLoadedModelPath());
     root.setAttribute("editorScale", 1.0);
 
     if (auto paramsXml = apvts_.copyState().createXml())
@@ -406,6 +495,10 @@ void LyrebirdAudioProcessor::getStateInformation(juce::MemoryBlock& destData) {
  * Restore state from the versioned XML format written by getStateInformation().
  * Unrecognised data (wrong tag name, corrupt binary) is silently ignored and
  * parameters keep their constructor defaults.
+ *
+ * Missing model handling: if the saved path does not exist, we enter the
+ * Missing state so the path is preserved for the next save and the editor can
+ * show a "file not found" indicator.
  */
 void LyrebirdAudioProcessor::setStateInformation(const void* data, int sizeInBytes) {
     if (auto xmlState = juce::AudioProcessor::getXmlFromBinary(data, sizeInBytes)) {
@@ -415,14 +508,21 @@ void LyrebirdAudioProcessor::setStateInformation(const void* data, int sizeInByt
                 apvts_.replaceState(juce::ValueTree::fromXml(*paramsEl));
             }
 
-            // Restore model path.  loadModel() sets loadedModelPath_ on success;
-            // if the file is missing we leave loadedModelPath_ empty so that
-            // getLoadedModelPath() and isModelLoaded() stay consistent.
+            // Restore model.
             juce::String modelPath = xmlState->getStringAttribute("modelPath");
             if (modelPath.isNotEmpty()) {
                 juce::File f(modelPath);
-                if (f.existsAsFile())
+                if (f.existsAsFile()) {
+                    // loadModel() updates status and broadcasts.
                     loadModel(f);
+                } else {
+                    // File is missing – enter Missing state so the path is
+                    // kept in saved state until the user loads something else.
+                    ModelStatus status;
+                    status.state = ModelStatus::State::Missing;
+                    status.file  = modelPath;
+                    setModelStatus(status);
+                }
             }
 
             // TODO(#36): restore editorScale when editor rebuild lands

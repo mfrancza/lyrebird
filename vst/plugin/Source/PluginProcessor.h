@@ -6,6 +6,31 @@
 #include <atomic>
 
 /**
+ * Status of the currently loaded model.
+ *
+ * The processor updates this whenever the model state changes and broadcasts
+ * via modelStatusBroadcaster so the editor and other listeners can refresh.
+ */
+struct ModelStatus {
+    enum class State {
+        Empty,   ///< No model has ever been loaded or the last attempt was cleared.
+        Loaded,  ///< A model is loaded and running on the audio thread.
+        Missing  ///< The session's model path was restored but the file is absent.
+    };
+
+    State state = State::Empty;
+
+    /** File path of the loaded or missing model. Empty when state == Empty. */
+    juce::String file;
+
+    /** Detected size of the loaded model. Meaningful only when state == Loaded. */
+    lyrebird::ModelSize size = lyrebird::ModelSize::Large;
+
+    /** Reason for the last failed load. Cleared on a successful load. */
+    juce::String lastError;
+};
+
+/**
  * Lyrebird VST3 Audio Processor
  *
  * This processor runs trained neural FIR models in real-time.
@@ -46,12 +71,21 @@ public:
     // Returns the bypass parameter so the host's bypass button drives it
     juce::AudioProcessorParameter* getBypassParameter() const override;
 
-    // Model loading
+    // Model loading – size is detected automatically from the model file.
+    // Returns false and leaves the previously loaded model running if the load fails.
     bool loadModel(const juce::File& modelFile);
-    bool isModelLoaded() const { return neuralModel_ && neuralModel_->isLoaded(); }
-    juce::String getLoadedModelPath() const { return loadedModelPath_; }
+
+    // Model status query
+    ModelStatus getModelStatus() const;
+    bool isModelLoaded() const;
+    juce::String getLoadedModelPath() const;
     juce::String getLastModelError() const;
-    bool hasModelSwapPending() const { return modelSwapPending_.load(); }
+
+    // Convenience accessors for the active model's configuration.
+    // Return 0 when no model is loaded.
+    int getModelBufferLength() const;
+    int getModelHiddenSize() const;
+    int getModelNumLayers() const;
 
     // Meter reads for the editor: atomic exchange to zero (call from UI thread only).
     // Each returns the maximum |sample| seen since the last call.
@@ -65,12 +99,9 @@ public:
     void setModelsForTesting(std::unique_ptr<lyrebird::IModel> left,
                              std::unique_ptr<lyrebird::IModel> right);
 
-    // Model size management (internal; size will be detected from file in issue #32)
-    lyrebird::ModelSize getModelSize() const { return currentModelSize_; }
-    void setModelSize(lyrebird::ModelSize size);
-    int getModelBufferLength() const;
-    int getModelHiddenSize() const;
-    int getModelNumLayers() const;
+    // Broadcaster that fires whenever ModelStatus changes.
+    // Listeners (e.g. PluginEditor) should call addChangeListener on this.
+    juce::ChangeBroadcaster modelStatusBroadcaster;
 
     // Parameter access via APVTS
     juce::AudioProcessorValueTreeState apvts_;
@@ -89,28 +120,33 @@ private:
     std::unique_ptr<lyrebird::IModel> neuralModel_;
     std::unique_ptr<lyrebird::IModel> neuralModelRight_;
 
-    // Staging models for thread-safe loading (loaded by UI thread)
+    // Staging models for thread-safe loading (written by message thread)
     std::unique_ptr<lyrebird::IModel> stagingModel_;
     std::unique_ptr<lyrebird::IModel> stagingModelRight_;
 
-    // Current model size
-    lyrebird::ModelSize currentModelSize_ = lyrebird::ModelSize::Large;
+    // Lock protecting the staging slots.
+    // Message thread: ScopedLock while writing.
+    // Audio thread: tryEnter(), skip the swap if contended.
+    juce::CriticalSection stagingLock_;
 
     // Atomic flag to signal audio thread that new model is ready
     std::atomic<bool> modelSwapPending_{false};
 
-    // Last error from model loading (protected by atomic flag)
-    std::atomic<bool> lastErrorPending_{false};
-    juce::String lastModelError_;
-    juce::CriticalSection errorLock_;
+    // Model status (read/written on the message thread; read by audio thread only
+    // through the size/latency fields which are stable after each swap)
+    ModelStatus modelStatus_;
 
-    juce::String loadedModelPath_;
+    // Protects modelStatus_ for reads from other threads
+    mutable juce::CriticalSection statusLock_;
 
     double currentSampleRate_ = 44100.0;
 
     // Bypass smoothing to prevent clicks
     float bypassGain_ = 0.0f;  // 0 = bypassed (dry), 1 = active (wet)
     static constexpr float BYPASS_FADE_SAMPLES = 441.0f;  // ~10ms at 44.1kHz
+
+    // Update status and broadcast the change. Call on the message thread.
+    void setModelStatus(const ModelStatus& newStatus);
 
     // Input/output gain smoothing – 20 ms ramp to prevent clicks on parameter changes.
     // Values are in the linear domain; parameters are stored as dB.

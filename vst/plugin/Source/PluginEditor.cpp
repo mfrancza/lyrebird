@@ -55,10 +55,15 @@ LyrebirdAudioProcessorEditor::LyrebirdAudioProcessorEditor(LyrebirdAudioProcesso
 
     updateModelInfo();
 
+    // Listen for model status changes broadcast by the processor.
+    audioProcessor.modelStatusBroadcaster.addChangeListener(this);
+
     setSize(300, 340);
 }
 
-LyrebirdAudioProcessorEditor::~LyrebirdAudioProcessorEditor() = default;
+LyrebirdAudioProcessorEditor::~LyrebirdAudioProcessorEditor() {
+    audioProcessor.modelStatusBroadcaster.removeChangeListener(this);
+}
 
 void LyrebirdAudioProcessorEditor::paint(juce::Graphics& g) {
     g.fillAll(juce::Colour(0xff2d2d2d));
@@ -98,23 +103,17 @@ void LyrebirdAudioProcessorEditor::buttonClicked(juce::Button* button) {
         fileChooser->launchAsync(flags, [this](const juce::FileChooser& fc) {
             auto file = fc.getResult();
             if (file.existsAsFile()) {
-                if (audioProcessor.loadModel(file)) {
-                    updateModelInfo();
-                } else {
+                if (!audioProcessor.loadModel(file)) {
                     juce::String errorMsg = audioProcessor.getLastModelError();
-                    if (errorMsg.isEmpty()) {
-                        errorMsg = juce::String::formatted(
-                            "Failed to load model. Expected config: "
-                            "buffer_length=%d, hidden_size=%d, num_layers=%d",
-                            audioProcessor.getModelBufferLength(),
-                            audioProcessor.getModelHiddenSize(),
-                            audioProcessor.getModelNumLayers());
-                    }
+                    if (errorMsg.isEmpty())
+                        errorMsg = "Failed to load model.";
+
                     juce::AlertWindow::showMessageBoxAsync(
                         juce::AlertWindow::WarningIcon,
                         "Model Load Error",
                         errorMsg);
                 }
+                // updateModelInfo() is called via the change listener.
             }
         });
     } else if (button == &bypassButton) {
@@ -127,23 +126,41 @@ void LyrebirdAudioProcessorEditor::sliderValueChanged(juce::Slider* slider) {
         *audioProcessor.dryWetParam = static_cast<float>(dryWetSlider.getValue());
 }
 
+void LyrebirdAudioProcessorEditor::changeListenerCallback(juce::ChangeBroadcaster* source) {
+    if (source == &audioProcessor.modelStatusBroadcaster)
+        updateModelInfo();
+}
+
 void LyrebirdAudioProcessorEditor::updateModelInfo() {
-    if (audioProcessor.isModelLoaded()) {
-        juce::File modelFile(audioProcessor.getLoadedModelPath());
-        juce::String info = "Model: " + modelFile.getFileNameWithoutExtension() + "\n";
-        info += juce::String::formatted("Buffer: %d | Hidden: %d | Layers: %d",
-            audioProcessor.getModelBufferLength(),
-            audioProcessor.getModelHiddenSize(),
-            audioProcessor.getModelNumLayers());
-        modelInfoLabel.setText(info, juce::dontSendNotification);
-        modelInfoLabel.setColour(juce::Label::textColourId, juce::Colours::lightgreen);
-    } else {
-        juce::String info = "No model loaded\n";
-        info += juce::String::formatted("Buffer: %d | Hidden: %d | Layers: %d",
-            audioProcessor.getModelBufferLength(),
-            audioProcessor.getModelHiddenSize(),
-            audioProcessor.getModelNumLayers());
-        modelInfoLabel.setText(info, juce::dontSendNotification);
-        modelInfoLabel.setColour(juce::Label::textColourId, juce::Colours::grey);
+    ModelStatus status = audioProcessor.getModelStatus();
+
+    switch (status.state) {
+        case ModelStatus::State::Loaded: {
+            juce::File modelFile(status.file);
+            juce::String sizeName = juce::String(lyrebird::getModelSizeName(status.size));
+            juce::String info = sizeName + ": " + modelFile.getFileNameWithoutExtension() + "\n";
+            info += juce::String::formatted("Buffer: %d | Hidden: %d | Layers: %d",
+                lyrebird::getBufferLengthForSize(status.size),
+                lyrebird::getHiddenSizeForSize(status.size),
+                lyrebird::getNumLayersForSize(status.size));
+            modelInfoLabel.setText(info, juce::dontSendNotification);
+            modelInfoLabel.setColour(juce::Label::textColourId, juce::Colours::lightgreen);
+            break;
+        }
+        case ModelStatus::State::Missing: {
+            juce::File modelFile(status.file);
+            juce::String info = "Missing: " + modelFile.getFileNameWithoutExtension() + "\n";
+            info += "File not found – load a replacement";
+            modelInfoLabel.setText(info, juce::dontSendNotification);
+            modelInfoLabel.setColour(juce::Label::textColourId, juce::Colour(0xffF5A524)); // warning amber
+            break;
+        }
+        case ModelStatus::State::Empty:
+        default: {
+            modelInfoLabel.setText("No model loaded\nDrop a .json file or click Load",
+                                   juce::dontSendNotification);
+            modelInfoLabel.setColour(juce::Label::textColourId, juce::Colours::grey);
+            break;
+        }
     }
 }
