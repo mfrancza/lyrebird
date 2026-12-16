@@ -32,6 +32,7 @@ target_sources(lyrebird_ui_snapshot
         "${PLUGIN_SOURCE_DIR}/ui/Knob.cpp"
         "${PLUGIN_SOURCE_DIR}/ui/PowerButton.cpp"
         "${PLUGIN_SOURCE_DIR}/ui/LevelMeter.cpp"
+        "${PLUGIN_SOURCE_DIR}/ui/ModelBar.cpp"
 )
 
 target_include_directories(lyrebird_ui_snapshot

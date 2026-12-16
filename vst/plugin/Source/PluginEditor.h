@@ -7,11 +7,12 @@
 #include "ui/Knob.h"
 #include "ui/PowerButton.h"
 #include "ui/LevelMeter.h"
+#include "ui/ModelBar.h"
 #include <juce_audio_processors/juce_audio_processors.h>
 #include <juce_gui_basics/juce_gui_basics.h>
 
 /**
- * Lyrebird VST3 Plugin Editor — issue #36 rebuild.
+ * Lyrebird VST3 Plugin Editor — issue #36 rebuild, model bar issue #37.
  *
  * Layout is fixed at 520 × 360 (base size) and a single scale transform is
  * applied over the content component, so every size looks identical.
@@ -21,8 +22,12 @@
  * Controls are bound to the APVTS through SliderAttachment / ButtonAttachment
  * so host automation moves the knobs.  Meters are fed at 30 Hz from the
  * processor's peak taps while the editor is visible.
+ *
+ * Drag-and-drop of a single .json file anywhere on the window loads the model.
+ * While dragging a file over the window, a dashed overlay names the file.
  */
 class LyrebirdAudioProcessorEditor : public juce::AudioProcessorEditor,
+                                     public juce::FileDragAndDropTarget,
                                      private juce::Timer {
 public:
     explicit LyrebirdAudioProcessorEditor(LyrebirdAudioProcessor&);
@@ -31,6 +36,18 @@ public:
     // ---- Component overrides ----
     void paint(juce::Graphics&) override;
     void resized() override;
+
+    // ---- FileDragAndDropTarget ----
+    bool isInterestedInFileDrag(const juce::StringArray& files) override;
+    void fileDragEnter(const juce::StringArray& files, int x, int y) override;
+    void fileDragExit(const juce::StringArray& files) override;
+    void filesDropped(const juce::StringArray& files, int x, int y) override;
+
+    /**
+     * Testing / snapshot helper: simulate a drag-over state without a real
+     * file drag (used by the UI snapshot tool).
+     */
+    void simulateDragOver(bool active, const juce::String& filename = {});
 
 private:
     // ---- Base geometry ----
@@ -52,15 +69,11 @@ private:
     juce::Component contentComponent_;
 
     // ---- Header: wordmark + power button ----
-    juce::Label        wordmarkLabel_;
+    juce::Label           wordmarkLabel_;
     lyrebird::PowerButton powerButton_;
 
-    // ---- Model bar (placeholder for this task) ----
-    juce::Label        modelNameLabel_;
-    juce::TextButton   browseButton_{"Browse"};
-
-    // ---- Status line ----
-    juce::Label        statusLabel_;
+    // ---- Model bar: Previous / Name / Next / Browse + status line (issue #37) ----
+    lyrebird::ModelBar modelBar_;
 
     // ---- Controls panel: IN meter, 3 knobs, OUT meter ----
     juce::Label              inMeterLabel_;
@@ -72,7 +85,7 @@ private:
     juce::Label              outMeterLabel_;
 
     // ---- Footer ----
-    juce::Label        versionLabel_;
+    juce::Label versionLabel_;
 
     // ---- Resize corner ----
     juce::ComponentBoundsConstrainer constrainer_;
@@ -84,14 +97,12 @@ private:
     std::unique_ptr<juce::AudioProcessorValueTreeState::ButtonAttachment>
         bypassAttachment_;
 
-    // ---- File chooser ----
-    std::unique_ptr<juce::FileChooser> fileChooser_;
+    // ---- Drag-and-drop state ----
+    bool         isDragOver_   = false;
+    juce::String dragFileName_;
 
     // ---- Current scale (kept in sync with the editor's actual size) ----
     float scale_ = 1.0f;
-
-    // ---- Last model path seen by the timer — used to detect model changes ----
-    juce::String lastKnownModelPath_;
 
     // ---- Helpers ----
     void layoutContentChildren();

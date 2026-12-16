@@ -18,8 +18,8 @@ namespace {
     constexpr int kBaseH = 360;
 
     constexpr int kHeaderH    = 44;
-    constexpr int kModelBarH  = 36;
-    constexpr int kStatusH    = 24;
+    constexpr int kModelBarH  = 36;   // kBarH inside ModelBar
+    constexpr int kStatusH    = 24;   // kStatusH inside ModelBar
     constexpr int kSepH       = 1;
     constexpr int kModelBarY  = kHeaderH;
     constexpr int kStatusY    = kModelBarY + kModelBarH;
@@ -29,8 +29,6 @@ namespace {
     constexpr int kPadH       = 16;    // horizontal edge padding
     constexpr int kBtnW       = 128;   // power button width
     constexpr int kBtnH       = 28;    // power button height
-    constexpr int kBrowseW    = 72;
-    constexpr int kBrowseH    = 24;
     constexpr int kPanelPadH  = 24;   // left/right inside controls panel
     constexpr int kPanelPadV  = 16;   // top inside controls panel
     constexpr int kMeterW     = 44;   // 22 bar + 22 scale
@@ -44,9 +42,9 @@ namespace {
     constexpr int kCtrlBodyY  = kCtrlY + kLabelH;
     constexpr int kCtrlBodyH  = kPanelH - kPanelPadV - kLabelH - 8;
     constexpr int kInMeterX   = kPanelPadH;
-    constexpr int kInputKnobX = kInMeterX   + kMeterW   + kGap;
-    constexpr int kMixKnobX   = kInputKnobX + kInputW   + kGap;
-    constexpr int kOutputKnobX= kMixKnobX   + kMixW     + kGap;
+    constexpr int kInputKnobX = kInMeterX    + kMeterW  + kGap;
+    constexpr int kMixKnobX   = kInputKnobX  + kInputW  + kGap;
+    constexpr int kOutputKnobX= kMixKnobX    + kMixW    + kGap;
     constexpr int kOutMeterX  = kOutputKnobX + kOutputW + kGap;
     constexpr int kFooterY    = kBaseH - kFooterH;
 } // anonymous namespace
@@ -59,6 +57,7 @@ LyrebirdAudioProcessorEditor::LyrebirdAudioProcessorEditor(LyrebirdAudioProcesso
     : AudioProcessorEditor(&p)
     , audioProcessor(p)
     , tooltipWindow_(this, 500)
+    , modelBar_(p)
     , cornerResizer_(this, &constrainer_)
 {
     // ---- Look and feel -------------------------------------------------------
@@ -89,48 +88,8 @@ LyrebirdAudioProcessorEditor::LyrebirdAudioProcessorEditor(LyrebirdAudioProcesso
     powerButton_.setTooltip("Toggle bypass");
     contentComponent_.addAndMakeVisible(powerButton_);
 
-    // ---- Model bar: name label ----------------------------------------------
-    modelNameLabel_.setFont(lyrebird::Theme::modelNameFont());
-    modelNameLabel_.setColour(juce::Label::backgroundColourId, juce::Colours::transparentBlack);
-    modelNameLabel_.setJustificationType(juce::Justification::centredLeft);
-    contentComponent_.addAndMakeVisible(modelNameLabel_);
-
-    // ---- Model bar: browse button -------------------------------------------
-    browseButton_.setTooltip("Browse for a model file (.json)");
-    browseButton_.onClick = [this] {
-        fileChooser_ = std::make_unique<juce::FileChooser>(
-            "Select Lyrebird Model", juce::File{}, "*.json");
-        auto flags = juce::FileBrowserComponent::openMode
-                   | juce::FileBrowserComponent::canSelectFiles;
-        auto* self = this;  // explicit name so MSVC resolves 'this' unambiguously in the inner lambda
-        fileChooser_->launchAsync(flags,
-            [self, safeThis = juce::Component::SafePointer<LyrebirdAudioProcessorEditor>(self)]
-            (const juce::FileChooser& fc)
-        {
-            if (safeThis == nullptr) return;
-            const auto file = fc.getResult();
-            if (file.existsAsFile()) {
-                if (self->audioProcessor.loadModel(file)) {
-                    self->updateModelBar();
-                } else {
-                    // Keep the status label visible with the error until the next
-                    // successful load.  Full error state (issue #37) is deferred.
-                    self->statusLabel_.setText(
-                        "Failed to load model: " + self->audioProcessor.getLastModelError(),
-                        juce::dontSendNotification);
-                    self->statusLabel_.setColour(juce::Label::textColourId,
-                                                lyrebird::Theme::error());
-                }
-            }
-        });
-    };
-    contentComponent_.addAndMakeVisible(browseButton_);
-
-    // ---- Status line --------------------------------------------------------
-    statusLabel_.setFont(lyrebird::Theme::statusFont());
-    statusLabel_.setColour(juce::Label::backgroundColourId, juce::Colours::transparentBlack);
-    statusLabel_.setJustificationType(juce::Justification::centredLeft);
-    contentComponent_.addAndMakeVisible(statusLabel_);
+    // ---- Model bar ----------------------------------------------------------
+    contentComponent_.addAndMakeVisible(modelBar_);
 
     // ---- IN meter label -----------------------------------------------------
     inMeterLabel_.setText("IN", juce::dontSendNotification);
@@ -260,15 +219,9 @@ void LyrebirdAudioProcessorEditor::layoutContentChildren()
                              (kHeaderH - kBtnH) / 2,
                              kBtnW, kBtnH);
 
-    // ---- Model bar ----
-    modelNameLabel_.setBounds(kPadH, kModelBarY,
-                              kBaseWidth - kPadH * 2 - kBrowseW - 8, kModelBarH);
-    browseButton_.setBounds  (kBaseWidth - kPadH - kBrowseW,
-                              kModelBarY + (kModelBarH - kBrowseH) / 2,
-                              kBrowseW, kBrowseH);
-
-    // ---- Status line ----
-    statusLabel_.setBounds(kPadH, kStatusY, kBaseWidth - kPadH * 2, kStatusH);
+    // ---- Model bar (spans button row + status line) ----
+    modelBar_.setBounds(0, kModelBarY,
+                        kBaseWidth, lyrebird::ModelBar::kTotalH);
 
     // ---- Controls panel: labels above each meter ----
     inMeterLabel_.setBounds (kInMeterX,  kCtrlY, kMeterW, kLabelH);
@@ -310,7 +263,7 @@ void LyrebirdAudioProcessorEditor::resized()
 }
 
 // ---------------------------------------------------------------------------
-// paint() — background and controls panel fill (drawn at editor-local coords)
+// paint() — background and controls panel fill + drag-over overlay
 // ---------------------------------------------------------------------------
 
 void LyrebirdAudioProcessorEditor::paint(juce::Graphics& g)
@@ -334,35 +287,100 @@ void LyrebirdAudioProcessorEditor::paint(juce::Graphics& g)
     const float hy = static_cast<float>(kHeaderH) * scale_;
     g.setColour(lyrebird::Theme::border());
     g.fillRect(0.0f, hy, static_cast<float>(getWidth()), 1.0f * scale_);
+
+    // ---- Drag-over overlay --------------------------------------------------
+    if (isDragOver_) {
+        // Semi-transparent tint over the whole window.
+        g.setColour(lyrebird::Theme::accent().withAlpha(0.12f));
+        g.fillAll();
+
+        // Dashed rounded-rectangle border.
+        const float margin = 10.0f;
+        const juce::Rectangle<float> overlayRect =
+            getLocalBounds().toFloat().reduced(margin);
+
+        juce::Path borderPath;
+        borderPath.addRoundedRectangle(overlayRect, lyrebird::Theme::cornerRadiusPanel);
+
+        juce::Path dashedBorder;
+        const float dashLengths[] = { 10.0f, 6.0f };
+        juce::PathStrokeType(2.0f).createDashedStroke(
+            dashedBorder, borderPath, dashLengths, 2);
+
+        g.setColour(lyrebird::Theme::accent());
+        g.fillPath(dashedBorder);
+
+        // Drop label (centred).
+        g.setFont(lyrebird::Theme::statusFont());
+        g.setColour(lyrebird::Theme::text());
+        g.drawText("Drop to load: " + dragFileName_,
+                   getLocalBounds().reduced(static_cast<int>(margin) + 4),
+                   juce::Justification::centred, true);
+    }
 }
 
 // ---------------------------------------------------------------------------
-// updateModelBar() — refresh name label and status text
+// FileDragAndDropTarget
+// ---------------------------------------------------------------------------
+
+bool LyrebirdAudioProcessorEditor::isInterestedInFileDrag(
+    const juce::StringArray& files)
+{
+    // Accept a single .json file.
+    return files.size() == 1 && juce::File(files[0]).hasFileExtension(".json");
+}
+
+void LyrebirdAudioProcessorEditor::fileDragEnter(
+    const juce::StringArray& files, int /*x*/, int /*y*/)
+{
+    if (files.size() == 1) {
+        isDragOver_   = true;
+        dragFileName_ = juce::File(files[0]).getFileName();
+        repaint();
+    }
+}
+
+void LyrebirdAudioProcessorEditor::fileDragExit(
+    const juce::StringArray& /*files*/)
+{
+    isDragOver_   = false;
+    dragFileName_ = {};
+    repaint();
+}
+
+void LyrebirdAudioProcessorEditor::filesDropped(
+    const juce::StringArray& files, int /*x*/, int /*y*/)
+{
+    isDragOver_   = false;
+    dragFileName_ = {};
+    repaint();
+
+    if (files.size() == 1) {
+        const juce::File file(files[0]);
+        if (file.existsAsFile() && file.hasFileExtension(".json"))
+            modelBar_.loadFile(file);
+    }
+}
+
+// ---------------------------------------------------------------------------
+// simulateDragOver() — testing / snapshot helper
+// ---------------------------------------------------------------------------
+
+void LyrebirdAudioProcessorEditor::simulateDragOver(bool active,
+                                                     const juce::String& filename)
+{
+    isDragOver_   = active;
+    dragFileName_ = filename;
+    repaint();
+}
+
+// ---------------------------------------------------------------------------
+// updateModelBar() — delegate to ModelBar
 // ---------------------------------------------------------------------------
 
 void LyrebirdAudioProcessorEditor::updateModelBar()
 {
-    if (audioProcessor.isModelLoaded()) {
-        const juce::File f(audioProcessor.getLoadedModelPath());
-        modelNameLabel_.setText(f.getFileNameWithoutExtension(),
-                                juce::dontSendNotification);
-        modelNameLabel_.setColour(juce::Label::textColourId, lyrebird::Theme::text());
-
-        const juce::String info = juce::String::formatted(
-            "Buffer: %d  |  Hidden: %d  |  Layers: %d",
-            audioProcessor.getModelBufferLength(),
-            audioProcessor.getModelHiddenSize(),
-            audioProcessor.getModelNumLayers());
-        statusLabel_.setText(info, juce::dontSendNotification);
-        statusLabel_.setColour(juce::Label::textColourId, lyrebird::Theme::textSecondary());
-    } else {
-        modelNameLabel_.setText("No model loaded", juce::dontSendNotification);
-        modelNameLabel_.setColour(juce::Label::textColourId, lyrebird::Theme::textSecondary());
-        // Drag-and-drop will be added in issue #37; show browse-only hint for now.
-        statusLabel_.setText("No model loaded \xe2\x80\x94 click Browse to select a .json file.",
-                             juce::dontSendNotification);
-        statusLabel_.setColour(juce::Label::textColourId, lyrebird::Theme::textSecondary());
-    }
+    modelBar_.refresh();
 }
 
 // ---------------------------------------------------------------------------
@@ -393,11 +411,6 @@ void LyrebirdAudioProcessorEditor::timerCallback()
     // Refresh knob active state.
     updateKnobActiveState();
 
-    // Detect when the loaded model changes (e.g., after setStateInformation
-    // while the editor is open) and refresh the model bar.
-    const juce::String currentPath = audioProcessor.getLoadedModelPath();
-    if (currentPath != lastKnownModelPath_) {
-        lastKnownModelPath_ = currentPath;
-        updateModelBar();
-    }
+    // Model bar state is kept current by ModelBar's ChangeListener on
+    // modelStatusBroadcaster; no additional polling needed here.
 }
