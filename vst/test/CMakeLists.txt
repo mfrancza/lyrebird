@@ -109,6 +109,7 @@ if(NOT LYREBIRD_STANDALONE_TESTS)
         PRIVATE
             JUCE_WEB_BROWSER=0
             JUCE_USE_CURL=0
+            FIXTURES_DIR="${CMAKE_CURRENT_SOURCE_DIR}/fixtures"
     )
 
     target_link_libraries(test_plugin_processor

@@ -1,5 +1,8 @@
 #pragma once
 
+#include <fstream>
+#include <string>
+
 // Include nlohmann/json for JSON parsing
 // Using the json.hpp bundled with RTNeural
 #include <json.hpp>

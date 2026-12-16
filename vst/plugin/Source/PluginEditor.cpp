@@ -112,6 +112,7 @@ LyrebirdAudioProcessorEditor::LyrebirdAudioProcessorEditor(LyrebirdAudioProcesso
                     statusLabel_.setColour(juce::Label::textColourId,
                                           lyrebird::Theme::error());
                 }
+                // updateModelInfo() is called via the change listener.
             }
         });
     };

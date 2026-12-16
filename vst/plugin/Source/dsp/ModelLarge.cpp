@@ -9,19 +9,10 @@ ModelLarge::ModelLarge() {
     ringBuffer_.prepare(LargeConfig::BUFFER_LENGTH);
 }
 
-bool ModelLarge::loadModel(const std::string& jsonPath) {
+bool ModelLarge::loadModelFromJson(const nlohmann::json& modelJson) {
     lastError_.clear();
 
     try {
-        std::ifstream jsonFile(jsonPath);
-        if (!jsonFile.is_open()) {
-            lastError_ = "Failed to open model file: " + jsonPath;
-            return false;
-        }
-
-        nlohmann::json modelJson;
-        jsonFile >> modelJson;
-
         // Validate config matches our compile-time model
         if (modelJson.contains("config")) {
             auto& config = modelJson["config"];
@@ -145,6 +136,26 @@ bool ModelLarge::loadModel(const std::string& jsonPath) {
         modelLoaded_ = true;
         reset();
         return true;
+
+    } catch (const std::exception& e) {
+        lastError_ = std::string("Error loading model: ") + e.what();
+        return false;
+    }
+}
+
+bool ModelLarge::loadModel(const std::string& jsonPath) {
+    lastError_.clear();
+
+    try {
+        std::ifstream jsonFile(jsonPath);
+        if (!jsonFile.is_open()) {
+            lastError_ = "Failed to open model file: " + jsonPath;
+            return false;
+        }
+
+        nlohmann::json modelJson;
+        jsonFile >> modelJson;
+        return loadModelFromJson(modelJson);
 
     } catch (const std::exception& e) {
         lastError_ = std::string("Error loading model: ") + e.what();
