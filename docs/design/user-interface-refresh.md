@@ -387,3 +387,63 @@ Issues #31, #34 and #35 can start immediately and in parallel. Issues #32
 and #33 both follow issue #31 and touch different parts of
 `PluginProcessor.cpp` (`loadModel` and `processBlock`), so they can also run in
 parallel.
+
+## Validation (Issue #38)
+
+### Snapshot tool comparison
+
+The CI `vst-ui-snapshots` job (`.github/workflows/pr-checks.yml`) builds the
+snapshot tool and renders all UI states to PNG on every PR. The PNGs are
+uploaded as an artifact named `ui-snapshots` and can be compared directly
+against the SVG mockups in `docs/design/user-interface-refresh/`.
+
+The snapshot tool covers eight states:
+
+| File | Corresponds to |
+|------|----------------|
+| `no_model_loaded.png` | Empty mockup |
+| `missing.png` | Missing mockup |
+| `model_loaded.png` | Loaded mockup |
+| `bypassed.png` | Bypassed mockup |
+| `load_error.png` | Load error mockup |
+| `drag_over.png` | Drag-over mockup |
+| `scale_0_75x.png` | Loaded at 0.75× (390 × 270) |
+| `scale_2x.png` | Loaded at 2× (1040 × 720) |
+
+The two scale snapshots are not in the original six-state mockup table; they
+provide additional coverage of the resize behaviour and are not deviations from
+the design.
+
+### Agreed deviations from the mockups
+
+No functional deviations were agreed. The following minor implementation
+details differ from what the SVG mockups imply but are consistent with the
+design text:
+
+- **Error dismiss button position.** The `×` dismiss button sits inside the
+  status line row to the right of the error text. The error mockup does not
+  show this button explicitly (the status bar is too narrow to annotate), but
+  the design text states the error clears "when dismissed", which implies a
+  dismiss control. No change required.
+
+- **Knob arc for Output at 0 % Mix.** The design notes (Decision 3) that
+  Output has no audible effect at 0 % Mix and that the Output knob arc dims
+  with the other arcs when the effect is inactive. The implementation dims all
+  three arcs together (bypass or no model), not specifically at Mix = 0.
+  Dimming at Mix = 0 would require additional logic for limited benefit; the
+  design text accepts this.
+
+### DAW validation (requires human)
+
+The following checks require a person with a host (DAW or Standalone app).
+The `human-required` label was applied when the automated part was complete.
+
+- Load Small, Medium and Large models without choosing a size.
+- Previous/Next, name menu, drag-and-drop, Browse opening in the remembered folder.
+- Automate Input, Mix, Output and bypass from the host and watch the controls follow; the host's own bypass button works.
+- Meters respond; clip indicators latch and clear.
+- Resize, save, reopen: size and all settings are restored.
+- Open a session saved with the current release: mix, bypass and model are restored.
+- Move a model file, reopen the session: Missing state appears, **Locate…** recovers it, and saving before locating does not lose the path.
+- Rapid Previous/Next while audio plays: no crash, no stuck audio.
+- Standalone app: same checks for layout and controls.
