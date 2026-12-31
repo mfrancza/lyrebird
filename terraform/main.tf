@@ -86,9 +86,9 @@ module "agent_vars" {
   # are check-run names (job names in the workflows agent-fix-checks.yml
   # listens to), not workflow names.
   # An empty list disables fix-checks. `vst-ui-snapshots` is the job added by
-  # the UI snapshot tool (issue #35). `build-windows` comes from build-vst.yml,
-  # which agent-fix-checks.yml must also list under workflow_run.
-  fix_checks_allow = ["python-checks", "vst-checks", "pi-checks", "vst-ui-snapshots", "build-windows"]
+  # the UI snapshot tool (issue #35). `build-windows` and `build-linux` come from
+  # build-vst.yml, which agent-fix-checks.yml must also list under workflow_run.
+  fix_checks_allow = ["python-checks", "vst-checks", "pi-checks", "vst-ui-snapshots", "build-windows", "build-linux"]
 }
 
 module "branch_protection" {
